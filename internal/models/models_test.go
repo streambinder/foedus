@@ -105,6 +105,28 @@ func TestHeroTextAnchorAndGiftsMode(t *testing.T) {
 	}
 }
 
+func TestClampTextSize(t *testing.T) {
+	for _, tc := range []struct {
+		in   int
+		want int
+	}{
+		{0, 100},
+		{-5, 100},
+		{1, 50},
+		{49, 50},
+		{50, 50},
+		{100, 100},
+		{150, 150},
+		{200, 200},
+		{201, 200},
+		{500, 200},
+	} {
+		if got := ClampTextSize(tc.in); got != tc.want {
+			t.Errorf("ClampTextSize(%d) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestIsHexColor(t *testing.T) {
 	for _, tc := range []struct {
 		in   string
