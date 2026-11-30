@@ -1098,7 +1098,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 					<h2 class="accordion-header" id="settings-section-text-heading">
 						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-section-text-panel" aria-expanded="false" aria-controls="settings-section-text-panel">
 							<span class="settings-section-title">Section Text &amp; Effects</span>
-							<span class="settings-section-description">Show or hide the built-in texts of the landing and gift sections and change their size, and switch off the texture and dimming of each section and of the invitation letter.</span>
+							<span class="settings-section-description">Show or hide the built-in texts of every homepage section and change their size, and switch off the texture and dimming of each section and of the invitation letter.</span>
 						</button>
 					</h2>
 					<div id="settings-section-text-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-section-text" aria-labelledby="settings-section-text-heading">
@@ -1152,6 +1152,70 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								</select>
 								<input type="number" name="gift_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.GiftSubtitleSize) } aria-label="Gift subtitle size in percent"/>
 							</div>
+							<label>Venues title</label>
+							<div class="grid">
+								<select name="venues_title_show" aria-label="Show the venues title">
+									<option value="1" selected?={ !settings.VenuesTitleHidden }>Show</option>
+									<option value="0" selected?={ settings.VenuesTitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="venues_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.VenuesTitleSize) } aria-label="Venues title size in percent"/>
+							</div>
+							<label>Venues subtitle</label>
+							<div class="grid">
+								<select name="venues_subtitle_show" aria-label="Show the venues subtitle">
+									<option value="1" selected?={ !settings.VenuesSubtitleHidden }>Show</option>
+									<option value="0" selected?={ settings.VenuesSubtitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="venues_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.VenuesSubtitleSize) } aria-label="Venues subtitle size in percent"/>
+							</div>
+							<label>Soundtrack title</label>
+							<div class="grid">
+								<select name="soundtrack_title_show" aria-label="Show the soundtrack title">
+									<option value="1" selected?={ !settings.SoundtrackTitleHidden }>Show</option>
+									<option value="0" selected?={ settings.SoundtrackTitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="soundtrack_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.SoundtrackTitleSize) } aria-label="Soundtrack title size in percent"/>
+							</div>
+							<label>Soundtrack subtitle</label>
+							<div class="grid">
+								<select name="soundtrack_subtitle_show" aria-label="Show the soundtrack subtitle">
+									<option value="1" selected?={ !settings.SoundtrackSubtitleHidden }>Show</option>
+									<option value="0" selected?={ settings.SoundtrackSubtitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="soundtrack_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.SoundtrackSubtitleSize) } aria-label="Soundtrack subtitle size in percent"/>
+							</div>
+							<label>Places title</label>
+							<div class="grid">
+								<select name="places_title_show" aria-label="Show the places title">
+									<option value="1" selected?={ !settings.PlacesTitleHidden }>Show</option>
+									<option value="0" selected?={ settings.PlacesTitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="places_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.PlacesTitleSize) } aria-label="Places title size in percent"/>
+							</div>
+							<label>Places subtitle</label>
+							<div class="grid">
+								<select name="places_subtitle_show" aria-label="Show the places subtitle">
+									<option value="1" selected?={ !settings.PlacesSubtitleHidden }>Show</option>
+									<option value="0" selected?={ settings.PlacesSubtitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="places_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.PlacesSubtitleSize) } aria-label="Places subtitle size in percent"/>
+							</div>
+							<label>Honeymoon title</label>
+							<div class="grid">
+								<select name="honeymoon_title_show" aria-label="Show the honeymoon title">
+									<option value="1" selected?={ !settings.HoneymoonTitleHidden }>Show</option>
+									<option value="0" selected?={ settings.HoneymoonTitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="honeymoon_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HoneymoonTitleSize) } aria-label="Honeymoon title size in percent"/>
+							</div>
+							<label>Honeymoon subtitle</label>
+							<div class="grid">
+								<select name="honeymoon_subtitle_show" aria-label="Show the honeymoon subtitle">
+									<option value="1" selected?={ !settings.HoneymoonSubtitleHidden }>Show</option>
+									<option value="0" selected?={ settings.HoneymoonSubtitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="honeymoon_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HoneymoonSubtitleSize) } aria-label="Honeymoon subtitle size in percent"/>
+							</div>
 							<label>Landing texture and dimming</label>
 							<select name="landing_effects" id="landing-effects">
 								<option value="on" selected?={ !settings.LandingEffectsOff }>On</option>
@@ -1161,6 +1225,26 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 							<select name="registry_effects" id="registry-effects">
 								<option value="on" selected?={ !settings.RegistryEffectsOff }>On</option>
 								<option value="off" selected?={ settings.RegistryEffectsOff }>Off</option>
+							</select>
+							<label>Venues texture and dimming</label>
+							<select name="venues_effects" id="venues-effects">
+								<option value="on" selected?={ !settings.VenuesEffectsOff }>On</option>
+								<option value="off" selected?={ settings.VenuesEffectsOff }>Off</option>
+							</select>
+							<label>Soundtrack texture and dimming</label>
+							<select name="soundtrack_effects" id="soundtrack-effects">
+								<option value="on" selected?={ !settings.SoundtrackEffectsOff }>On</option>
+								<option value="off" selected?={ settings.SoundtrackEffectsOff }>Off</option>
+							</select>
+							<label>Places texture and dimming</label>
+							<select name="places_effects" id="places-effects">
+								<option value="on" selected?={ !settings.PlacesEffectsOff }>On</option>
+								<option value="off" selected?={ settings.PlacesEffectsOff }>Off</option>
+							</select>
+							<label>Honeymoon texture and dimming</label>
+							<select name="honeymoon_effects" id="honeymoon-effects">
+								<option value="on" selected?={ !settings.HoneymoonEffectsOff }>On</option>
+								<option value="off" selected?={ settings.HoneymoonEffectsOff }>Off</option>
 							</select>
 							<label>Invitation letter texture and dimming</label>
 							<select name="letter_effects" id="letter-effects">
@@ -1219,6 +1303,35 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 												<div>
 													<label>Body (English)</label>
 													<textarea name={ fmt.Sprintf("custom_section_body_en_%d", idx) } class="custom-section-text" data-field="body_en" rows="3">{ section.BodyEn }</textarea>
+												</div>
+											</div>
+											<div class="grid">
+												<div>
+													<label>Title display</label>
+													<div class="grid">
+														<select name={ fmt.Sprintf("custom_section_title_show_%d", idx) } class="custom-section-text" data-field="title_show" aria-label="Show the custom section title">
+															<option value="1" selected?={ !section.TitleHidden }>Show</option>
+															<option value="0" selected?={ section.TitleHidden }>Hide</option>
+														</select>
+														<input type="number" name={ fmt.Sprintf("custom_section_title_size_%d", idx) } class="custom-section-text" data-field="title_size" min="50" max="200" step="5" value={ textSizeInputValue(section.TitleSize) } aria-label="Custom section title size in percent"/>
+													</div>
+												</div>
+												<div>
+													<label>Subtitle display</label>
+													<div class="grid">
+														<select name={ fmt.Sprintf("custom_section_subtitle_show_%d", idx) } class="custom-section-text" data-field="subtitle_show" aria-label="Show the custom section subtitle">
+															<option value="1" selected?={ !section.SubtitleHidden }>Show</option>
+															<option value="0" selected?={ section.SubtitleHidden }>Hide</option>
+														</select>
+														<input type="number" name={ fmt.Sprintf("custom_section_subtitle_size_%d", idx) } class="custom-section-text" data-field="subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(section.SubtitleSize) } aria-label="Custom section subtitle size in percent"/>
+													</div>
+												</div>
+												<div>
+													<label>Texture and dimming</label>
+													<select name={ fmt.Sprintf("custom_section_effects_%d", idx) } class="custom-section-text" data-field="effects" aria-label="Custom section texture and dimming">
+														<option value="on" selected?={ !section.EffectsOff }>On</option>
+														<option value="off" selected?={ section.EffectsOff }>Off</option>
+													</select>
 												</div>
 											</div>
 											<div class="grid hero-background-grid">
@@ -1338,6 +1451,35 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 										<div>
 											<label>Body (English)</label>
 											<textarea name="custom_section_body_en___INDEX__" class="custom-section-text" data-field="body_en" rows="3"></textarea>
+										</div>
+									</div>
+									<div class="grid">
+										<div>
+											<label>Title display</label>
+											<div class="grid">
+												<select name="custom_section_title_show___INDEX__" class="custom-section-text" data-field="title_show" aria-label="Show the custom section title">
+													<option value="1" selected>Show</option>
+													<option value="0">Hide</option>
+												</select>
+												<input type="number" name="custom_section_title_size___INDEX__" class="custom-section-text" data-field="title_size" min="50" max="200" step="5" value="100" aria-label="Custom section title size in percent"/>
+											</div>
+										</div>
+										<div>
+											<label>Subtitle display</label>
+											<div class="grid">
+												<select name="custom_section_subtitle_show___INDEX__" class="custom-section-text" data-field="subtitle_show" aria-label="Show the custom section subtitle">
+													<option value="1" selected>Show</option>
+													<option value="0">Hide</option>
+												</select>
+												<input type="number" name="custom_section_subtitle_size___INDEX__" class="custom-section-text" data-field="subtitle_size" min="50" max="200" step="5" value="100" aria-label="Custom section subtitle size in percent"/>
+											</div>
+										</div>
+										<div>
+											<label>Texture and dimming</label>
+											<select name="custom_section_effects___INDEX__" class="custom-section-text" data-field="effects" aria-label="Custom section texture and dimming">
+												<option value="on" selected>On</option>
+												<option value="off">Off</option>
+											</select>
 										</div>
 									</div>
 									<div class="grid hero-background-grid">

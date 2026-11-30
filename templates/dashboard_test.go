@@ -66,7 +66,17 @@ func TestRenderSettingsTextPanel(t *testing.T) {
 		`name="hero_time_show"`, `name="hero_time_size"`,
 		`name="gift_title_show"`, `name="gift_title_size"`,
 		`name="gift_subtitle_show"`, `name="gift_subtitle_size"`,
+		`name="venues_title_show"`, `name="venues_title_size"`,
+		`name="venues_subtitle_show"`, `name="venues_subtitle_size"`,
+		`name="soundtrack_title_show"`, `name="soundtrack_title_size"`,
+		`name="soundtrack_subtitle_show"`, `name="soundtrack_subtitle_size"`,
+		`name="places_title_show"`, `name="places_title_size"`,
+		`name="places_subtitle_show"`, `name="places_subtitle_size"`,
+		`name="honeymoon_title_show"`, `name="honeymoon_title_size"`,
+		`name="honeymoon_subtitle_show"`, `name="honeymoon_subtitle_size"`,
 		`name="landing_effects"`, `name="registry_effects"`, `name="letter_effects"`,
+		`name="venues_effects"`, `name="soundtrack_effects"`,
+		`name="places_effects"`, `name="honeymoon_effects"`,
 		`value="100"`,
 	} {
 		if !strings.Contains(out, want) {
@@ -83,8 +93,51 @@ func TestRenderSettingsTextPanel(t *testing.T) {
 	settings.HeroKickerHidden = true
 	settings.HeroKickerSize = 150
 	settings.LandingEffectsOff = true
+	settings.VenuesTitleHidden = true
+	settings.VenuesTitleSize = 130
+	settings.PlacesEffectsOff = true
 	out = render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
 	if !strings.Contains(out, `name="hero_kicker_size"`) || !strings.Contains(out, `value="150"`) {
 		t.Error("settings text panel misses the stored kicker size")
+	}
+	if !strings.Contains(out, `name="venues_title_size"`) || !strings.Contains(out, `value="130"`) {
+		t.Error("settings text panel misses the stored venues title size")
+	}
+}
+
+func TestRenderSettingsCustomSectionDisplay(t *testing.T) {
+	settings := fullSettings()
+	content := SettingsContent{
+		HomepageLabels: map[string]map[string]string{},
+		CustomSections: []models.CustomSection{
+			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleSize: 80, EffectsOff: true},
+			{ID: 12, Position: 3, HeaderEn: "Plain", BodyEn: "Text"},
+		},
+	}
+
+	// every card carries its own title/subtitle display controls and the
+	// effects switch, at the stored values; a fresh card template carries
+	// the same controls at the defaults
+	out := render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
+	for _, want := range []string{
+		`name="custom_section_title_show_0"`, `name="custom_section_title_size_0"`,
+		`name="custom_section_subtitle_show_0"`, `name="custom_section_subtitle_size_0"`,
+		`name="custom_section_effects_0"`,
+		`name="custom_section_title_show_1"`, `name="custom_section_title_size_1"`,
+		`name="custom_section_subtitle_show_1"`, `name="custom_section_subtitle_size_1"`,
+		`name="custom_section_effects_1"`,
+		`name="custom_section_title_show___INDEX__"`, `name="custom_section_title_size___INDEX__"`,
+		`name="custom_section_subtitle_show___INDEX__"`, `name="custom_section_subtitle_size___INDEX__"`,
+		`name="custom_section_effects___INDEX__"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("custom section display controls missing %q", want)
+		}
+	}
+	if !strings.Contains(out, `name="custom_section_title_size_0"`) || !strings.Contains(out, `value="150"`) {
+		t.Error("custom section display misses the stored title size")
+	}
+	if !strings.Contains(out, `name="custom_section_subtitle_size_0"`) || !strings.Contains(out, `value="80"`) {
+		t.Error("custom section display misses the stored subtitle size")
 	}
 }
