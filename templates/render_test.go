@@ -344,6 +344,53 @@ func TestRenderInvitation(t *testing.T) {
 	}
 }
 
+func TestRenderInvitationTextToggles(t *testing.T) {
+	inv, polls := invitationFixtures()
+	settings := fullSettings()
+	ogMeta := OGMeta{Title: "Invitation", ImageType: "image/png", ImageWidth: "1200", ImageHeight: "630"}
+
+	// defaults: the letter hero shows every text and keeps its effects
+	out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	for _, want := range []string{
+		"Annunciamo il nostro matrimonio", "Davide", "Agnese",
+		"17 luglio 2027", "15:30",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("default invitation missing %q", want)
+		}
+	}
+	if strings.Contains(out, "letter-effects-off") {
+		t.Error("default invitation carries the letter-effects-off class")
+	}
+
+	// hidden texts disappear from the letter hero and the effects switch
+	// marks the envelope overlay
+	settings.HeroKickerHidden = true
+	settings.HeroNamesHidden = true
+	settings.HeroDateHidden = true
+	settings.HeroTimeHidden = true
+	settings.HeroKickerSize = 150
+	settings.LetterEffectsOff = true
+	out = render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	for _, absent := range []string{
+		"Annunciamo il nostro matrimonio", "17 luglio 2027",
+		"hero-datetime", "hero-datetime-time",
+	} {
+		if strings.Contains(out, absent) {
+			t.Errorf("hidden invitation renders %q", absent)
+		}
+	}
+	if strings.Contains(out, "<h1>") {
+		t.Error("hidden names still render the invitation heading")
+	}
+	if !strings.Contains(out, "--hero-kicker-scale:1.5;") {
+		t.Error("sized invitation misses the kicker scale")
+	}
+	if !strings.Contains(out, "letter-effects-off") {
+		t.Error("invitation with effects off misses the letter-effects-off class")
+	}
+}
+
 func TestRenderInvitationCardAndNonceLayout(t *testing.T) {
 	inv, polls := invitationFixtures()
 	settings := fullSettings()

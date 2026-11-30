@@ -65,7 +65,7 @@ func appearanceVars(settings models.Settings) string {
 	if models.IsHexColor(settings.PageBgColor) {
 		pageBg = settings.PageBgColor
 	}
-	return "--envelope-base:" + envelope + ";--invitation-page-bg:" + pageBg + ";"
+	return "--envelope-base:" + envelope + ";--invitation-page-bg:" + pageBg + ";" + textScaleVars(settings)
 }
 
 // InvitationRSVPCard renders the RSVP card of the invitation page. It is
@@ -217,7 +217,7 @@ templ InvitationRSVPCard(inv models.Invitation, settings models.Settings, polls 
 
 templ Invitation(inv models.Invitation, settings models.Settings, polls []models.Poll, alreadyViewed bool, noRedirect bool, t i18n.T, lang string, ogMeta OGMeta, title string, nonce string) {
 	@Layout(title, lang, t, ogMeta, false, invitationImagePreloads(settings, alreadyViewed), "", nonce) {
-		<div id="envelope-overlay" class={ templ.KV("is-complete", alreadyViewed) } style={ appearanceVars(settings) }>
+		<div id="envelope-overlay" class={ templ.Classes(templ.KV("is-complete", alreadyViewed), templ.KV("letter-effects-off", settings.LetterEffectsOff)) } style={ appearanceVars(settings) }>
 			<div id="envelope-open-button" role="button" tabindex="0" aria-label={ t("invitation.title") }></div>
 			<div class="envelope">
 				<div class="envelope-shadow"></div>
@@ -225,14 +225,20 @@ templ Invitation(inv models.Invitation, settings models.Settings, polls []models
 				<div id="invitation-content" class={ templ.KV("invitation-content-staged", !alreadyViewed) }>
 				<div class="invitation-page">
 					<header class="hero">
-						<p><small>{ t("home.getting_married") }</small></p>
-						<h1>
-							{ settings.GroomName } <span class="amp">&amp;</span> { settings.BrideName }
-						</h1>
-						if settings.CeremonyDatetime != "" {
+						if !settings.HeroKickerHidden {
+							<p><small>{ t("home.getting_married") }</small></p>
+						}
+						if !settings.HeroNamesHidden {
+							<h1>
+								{ settings.GroomName } <span class="amp">&amp;</span> { settings.BrideName }
+							</h1>
+						}
+						if settings.CeremonyDatetime != "" && (!settings.HeroDateHidden || !settings.HeroTimeHidden) {
 							<p class="muted hero-datetime">
-								<span class="hero-datetime-date">{ i18n.FormatDatetimeDateLine(settings.CeremonyDatetime, lang) }</span>
-								if i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) != "" {
+								if !settings.HeroDateHidden {
+									<span class="hero-datetime-date">{ i18n.FormatDatetimeDateLine(settings.CeremonyDatetime, lang) }</span>
+								}
+								if !settings.HeroTimeHidden && i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) != "" {
 									<span class="hero-datetime-time">{ i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) }</span>
 								}
 							</p>
