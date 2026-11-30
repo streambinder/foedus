@@ -176,7 +176,22 @@ func UpdateInvitationRSVP(c *fiber.Ctx) error {
 			return c.Status(500).SendString("failed to load labels")
 		}
 		t := i18n.NewTWithOverrides(lang, labelOverrides)
-		return datastar.PatchComponent(c, templates.InvitationRSVPCard(updated, settings, polls, t))
+		// a Datastar submit never follows the redirect the plain form gets,
+		// so the answered card is patched in AND the browser is sent to the
+		// homepage with the invite id, as the plain submit already does.
+		// The patch stays first: if the client ignores the script event it
+		// still shows the answered card with the go-home button.
+		patchEvent, err := datastar.PatchComponentEvent(c, templates.InvitationRSVPCard(updated, settings, polls, t))
+		if err != nil {
+			logger.Error("invitation rsvp failed to render card", "invitation_code", observability.Redact(code), "error", err.Error())
+			return c.Status(500).SendString("failed to load invitation")
+		}
+		redirectEvent, err := datastar.RedirectEvent(redirectURL)
+		if err != nil {
+			logger.Error("invitation rsvp failed to build redirect", "invitation_code", observability.Redact(code), "error", err.Error())
+			return c.Status(500).SendString("failed to load invitation")
+		}
+		return datastar.SendEvents(c, patchEvent, redirectEvent)
 	}
 	return c.Redirect(redirectURL)
 }
