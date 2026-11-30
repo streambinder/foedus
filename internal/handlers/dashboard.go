@@ -875,6 +875,78 @@ func SaveSettings(c *fiber.Ctx) error {
 			}
 		}
 
+		// text visibility and size: each built-in text has a show/hide
+		// select and a size in percent of its default. An empty field
+		// keeps the current rendering (shown at 100%); anything outside
+		// the allowed values rejects the save, and sizes clamp to range.
+		for _, vis := range []struct {
+			field  string
+			target *bool
+		}{
+			{"hero_kicker_show", &updated.HeroKickerHidden},
+			{"hero_names_show", &updated.HeroNamesHidden},
+			{"hero_date_show", &updated.HeroDateHidden},
+			{"hero_time_show", &updated.HeroTimeHidden},
+			{"gift_title_show", &updated.GiftTitleHidden},
+			{"gift_subtitle_show", &updated.GiftSubtitleHidden},
+		} {
+			raw := strings.TrimSpace(c.FormValue(vis.field))
+			switch raw {
+			case "", "1":
+				*vis.target = false
+			case "0":
+				*vis.target = true
+			default:
+				logger.Warn("settings save rejected", "field", vis.field, "value", raw)
+				return fiber.NewError(400, "invalid "+vis.field)
+			}
+		}
+		for _, size := range []struct {
+			field  string
+			target *int
+		}{
+			{"hero_kicker_size", &updated.HeroKickerSize},
+			{"hero_names_size", &updated.HeroNamesSize},
+			{"hero_date_size", &updated.HeroDateSize},
+			{"hero_time_size", &updated.HeroTimeSize},
+			{"gift_title_size", &updated.GiftTitleSize},
+			{"gift_subtitle_size", &updated.GiftSubtitleSize},
+		} {
+			raw := strings.TrimSpace(c.FormValue(size.field))
+			switch {
+			case raw == "":
+				*size.target = models.DefaultTextSize
+			default:
+				pct, err := strconv.Atoi(raw)
+				if err != nil {
+					logger.Warn("settings save rejected", "field", size.field, "value", raw)
+					return fiber.NewError(400, "invalid "+size.field)
+				}
+				*size.target = models.ClampTextSize(pct)
+			}
+		}
+		// texture and dimming: one on/off select per surface. Empty keeps
+		// the effects on, as they are today.
+		for _, eff := range []struct {
+			field  string
+			target *bool
+		}{
+			{"landing_effects", &updated.LandingEffectsOff},
+			{"registry_effects", &updated.RegistryEffectsOff},
+			{"letter_effects", &updated.LetterEffectsOff},
+		} {
+			raw := strings.TrimSpace(c.FormValue(eff.field))
+			switch raw {
+			case "", "on":
+				*eff.target = false
+			case "off":
+				*eff.target = true
+			default:
+				logger.Warn("settings save rejected", "field", eff.field, "value", raw)
+				return fiber.NewError(400, "invalid "+eff.field)
+			}
+		}
+
 		// the six single-image fields resolve inside the tx: each may insert new
 		// bytes or drop the row it replaces. The two flora fields resolve
 		// through their own wrapper, which repairs fake transparency first.

@@ -34,6 +34,29 @@ const (
 // DefaultGiftsMode is the mode a fresh settings row carries.
 const DefaultGiftsMode = GiftsModeStandard
 
+// Text sizes are percents of the element's default size: 100 is the
+// current rendering, 50-200 the range the dashboard accepts.
+const (
+	DefaultTextSize = 100
+	TextSizeMin     = 50
+	TextSizeMax     = 200
+)
+
+// ClampTextSize keeps a text size inside the accepted range. Zero or
+// negative means unset and falls back to the default.
+func ClampTextSize(pct int) int {
+	if pct <= 0 {
+		return DefaultTextSize
+	}
+	if pct < TextSizeMin {
+		return TextSizeMin
+	}
+	if pct > TextSizeMax {
+		return TextSizeMax
+	}
+	return pct
+}
+
 // IsHeroTextAnchor reports whether s is a valid hero text anchor.
 func IsHeroTextAnchor(s string) bool {
 	switch s {

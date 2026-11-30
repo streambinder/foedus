@@ -231,6 +231,51 @@ func TestHomepageLabelsRoundTripPerLanguage(t *testing.T) {
 // The anchor and the gifts mode ride the same typed settings row: the
 // schema defaults seed a fresh row, and values round-trip through
 // UpdateSettings like every other scalar.
+func TestSettingsTextDisplayRoundTrip(t *testing.T) {
+	newTestDB(t)
+
+	got, err := GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the seeded row shows every text at its default size with the
+	// effects on: the zero-value rendering before these columns existed.
+	if got.HeroKickerHidden || got.HeroNamesHidden || got.HeroDateHidden || got.HeroTimeHidden ||
+		got.GiftTitleHidden || got.GiftSubtitleHidden {
+		t.Errorf("seeded hidden flags = %+v, want all shown", got)
+	}
+	if got.HeroKickerSize != models.DefaultTextSize || got.HeroNamesSize != models.DefaultTextSize ||
+		got.HeroDateSize != models.DefaultTextSize || got.HeroTimeSize != models.DefaultTextSize ||
+		got.GiftTitleSize != models.DefaultTextSize || got.GiftSubtitleSize != models.DefaultTextSize {
+		t.Errorf("seeded sizes = %+v, want all %d", got, models.DefaultTextSize)
+	}
+	if got.LandingEffectsOff || got.RegistryEffectsOff || got.LetterEffectsOff {
+		t.Errorf("seeded effects-off flags = %+v, want all on", got)
+	}
+
+	want := models.Settings{
+		GroomName: "Davide", BrideName: "Agnese",
+		HeroKickerHidden: true, HeroKickerSize: 150,
+		HeroNamesSize: 80, HeroDateSize: models.DefaultTextSize,
+		HeroTimeHidden:  true,
+		GiftTitleHidden: true, GiftSubtitleSize: 130,
+		LandingEffectsOff: true, LetterEffectsOff: true,
+	}
+	if err := UpdateSettings(DB, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.HeroKickerHidden || got.HeroKickerSize != 150 || got.HeroNamesHidden || got.HeroNamesSize != 80 ||
+		got.HeroDateHidden || got.HeroDateSize != models.DefaultTextSize || !got.HeroTimeHidden ||
+		!got.GiftTitleHidden || got.GiftSubtitleHidden || got.GiftSubtitleSize != 130 ||
+		!got.LandingEffectsOff || got.RegistryEffectsOff || !got.LetterEffectsOff {
+		t.Errorf("text display round-tripped as %+v, want %+v", got, want)
+	}
+}
+
 func TestSettingsAnchorAndGiftsModeRoundTrip(t *testing.T) {
 	newTestDB(t)
 
