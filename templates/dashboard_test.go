@@ -89,19 +89,76 @@ func TestRenderSettingsTextPanel(t *testing.T) {
 		t.Error("settings text panel does not follow the landing backgrounds accordion")
 	}
 
-	// a hidden text and a switched-off effect render as selected
+	// a hidden text and a switched-off effect render as selected — every
+	// row of the panel at once, since the rows share two components
 	settings.HeroKickerHidden = true
 	settings.HeroKickerSize = 150
-	settings.LandingEffectsOff = true
+	settings.HeroNamesHidden = true
+	settings.HeroDateHidden = true
+	settings.HeroTimeHidden = true
+	settings.GiftTitleHidden = true
+	settings.GiftSubtitleHidden = true
 	settings.VenuesTitleHidden = true
 	settings.VenuesTitleSize = 130
+	settings.VenuesSubtitleHidden = true
+	settings.SoundtrackTitleHidden = true
+	settings.SoundtrackSubtitleHidden = true
+	settings.PlacesTitleHidden = true
+	settings.PlacesSubtitleHidden = true
+	settings.HoneymoonTitleHidden = true
+	settings.HoneymoonSubtitleHidden = true
+	settings.LandingEffectsOff = true
+	settings.RegistryEffectsOff = true
+	settings.VenuesEffectsOff = true
+	settings.SoundtrackEffectsOff = true
 	settings.PlacesEffectsOff = true
+	settings.HoneymoonEffectsOff = true
+	settings.LetterEffectsOff = true
 	out = render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
 	if !strings.Contains(out, `name="hero_kicker_size"`) || !strings.Contains(out, `value="150"`) {
 		t.Error("settings text panel misses the stored kicker size")
 	}
 	if !strings.Contains(out, `name="venues_title_size"`) || !strings.Contains(out, `value="130"`) {
 		t.Error("settings text panel misses the stored venues title size")
+	}
+	for _, field := range []string{
+		"hero_kicker_show", "hero_names_show", "hero_date_show", "hero_time_show",
+		"gift_title_show", "gift_subtitle_show",
+		"venues_title_show", "venues_subtitle_show",
+		"soundtrack_title_show", "soundtrack_subtitle_show",
+		"places_title_show", "places_subtitle_show",
+		"honeymoon_title_show", "honeymoon_subtitle_show",
+	} {
+		if !strings.Contains(out, `<option value="0" selected>`) || !strings.Contains(out, `name="`+field+`"`) {
+			t.Errorf("settings text panel misses the hidden selection for %s", field)
+		}
+	}
+	for _, field := range []string{
+		"landing_effects", "registry_effects", "venues_effects", "soundtrack_effects",
+		"places_effects", "honeymoon_effects", "letter_effects",
+	} {
+		if !strings.Contains(out, `name="`+field+`"`) {
+			t.Errorf("settings text panel misses the effects select %s", field)
+		}
+	}
+	if got := strings.Count(out, `<option value="off" selected>`); got != 7 {
+		t.Errorf("switched-off effects render %d times, want once per surface", got)
+	}
+}
+
+func TestLowerFirst(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"Date", "date"},
+		{"Landing label", "landing label"},
+		{"already", "already"},
+	} {
+		if got := lowerFirst(tc.in); got != tc.want {
+			t.Errorf("lowerFirst(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
 
@@ -110,7 +167,7 @@ func TestRenderSettingsCustomSectionDisplay(t *testing.T) {
 	content := SettingsContent{
 		HomepageLabels: map[string]map[string]string{},
 		CustomSections: []models.CustomSection{
-			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleSize: 80, EffectsOff: true},
+			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleHidden: true, SubtitleSize: 80, EffectsOff: true},
 			{ID: 12, Position: 3, HeaderEn: "Plain", BodyEn: "Text"},
 		},
 	}
