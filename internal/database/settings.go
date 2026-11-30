@@ -16,7 +16,12 @@ const settingsColumns = `groom_name, bride_name,
 	hero_kicker_hidden, hero_kicker_size, hero_names_hidden, hero_names_size,
 	hero_date_hidden, hero_date_size, hero_time_hidden, hero_time_size,
 	gift_title_hidden, gift_title_size, gift_subtitle_hidden, gift_subtitle_size,
-	landing_effects_off, registry_effects_off, letter_effects_off`
+	venues_title_hidden, venues_title_size, venues_subtitle_hidden, venues_subtitle_size,
+	soundtrack_title_hidden, soundtrack_title_size, soundtrack_subtitle_hidden, soundtrack_subtitle_size,
+	places_title_hidden, places_title_size, places_subtitle_hidden, places_subtitle_size,
+	honeymoon_title_hidden, honeymoon_title_size, honeymoon_subtitle_hidden, honeymoon_subtitle_size,
+	landing_effects_off, registry_effects_off, letter_effects_off,
+	venues_effects_off, soundtrack_effects_off, places_effects_off, honeymoon_effects_off`
 
 // seedSettings materialises the single settings row. Every read assumes it
 // exists, so this runs on every boot rather than only on a fresh database.
@@ -48,7 +53,17 @@ func GetSettings() (models.Settings, error) {
 		&settings.HeroTimeHidden, &settings.HeroTimeSize,
 		&settings.GiftTitleHidden, &settings.GiftTitleSize,
 		&settings.GiftSubtitleHidden, &settings.GiftSubtitleSize,
+		&settings.VenuesTitleHidden, &settings.VenuesTitleSize,
+		&settings.VenuesSubtitleHidden, &settings.VenuesSubtitleSize,
+		&settings.SoundtrackTitleHidden, &settings.SoundtrackTitleSize,
+		&settings.SoundtrackSubtitleHidden, &settings.SoundtrackSubtitleSize,
+		&settings.PlacesTitleHidden, &settings.PlacesTitleSize,
+		&settings.PlacesSubtitleHidden, &settings.PlacesSubtitleSize,
+		&settings.HoneymoonTitleHidden, &settings.HoneymoonTitleSize,
+		&settings.HoneymoonSubtitleHidden, &settings.HoneymoonSubtitleSize,
 		&settings.LandingEffectsOff, &settings.RegistryEffectsOff, &settings.LetterEffectsOff,
+		&settings.VenuesEffectsOff, &settings.SoundtrackEffectsOff,
+		&settings.PlacesEffectsOff, &settings.HoneymoonEffectsOff,
 	)
 	if err != nil {
 		return models.Settings{}, err
@@ -80,7 +95,17 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 			hero_time_hidden = ?, hero_time_size = ?,
 			gift_title_hidden = ?, gift_title_size = ?,
 			gift_subtitle_hidden = ?, gift_subtitle_size = ?,
-			landing_effects_off = ?, registry_effects_off = ?, letter_effects_off = ?
+			venues_title_hidden = ?, venues_title_size = ?,
+			venues_subtitle_hidden = ?, venues_subtitle_size = ?,
+			soundtrack_title_hidden = ?, soundtrack_title_size = ?,
+			soundtrack_subtitle_hidden = ?, soundtrack_subtitle_size = ?,
+			places_title_hidden = ?, places_title_size = ?,
+			places_subtitle_hidden = ?, places_subtitle_size = ?,
+			honeymoon_title_hidden = ?, honeymoon_title_size = ?,
+			honeymoon_subtitle_hidden = ?, honeymoon_subtitle_size = ?,
+			landing_effects_off = ?, registry_effects_off = ?, letter_effects_off = ?,
+			venues_effects_off = ?, soundtrack_effects_off = ?,
+			places_effects_off = ?, honeymoon_effects_off = ?
 		WHERE id = 1`,
 		settings.GroomName, settings.BrideName,
 		settings.CeremonyDatetime, settings.CeremonyAddress, settings.CeremonyLocation, settings.CeremonyCity,
@@ -99,7 +124,17 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 		settings.HeroTimeHidden, settings.HeroTimeSize,
 		settings.GiftTitleHidden, settings.GiftTitleSize,
 		settings.GiftSubtitleHidden, settings.GiftSubtitleSize,
+		settings.VenuesTitleHidden, settings.VenuesTitleSize,
+		settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize,
+		settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize,
+		settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize,
+		settings.PlacesTitleHidden, settings.PlacesTitleSize,
+		settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize,
+		settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize,
+		settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize,
 		settings.LandingEffectsOff, settings.RegistryEffectsOff, settings.LetterEffectsOff,
+		settings.VenuesEffectsOff, settings.SoundtrackEffectsOff,
+		settings.PlacesEffectsOff, settings.HoneymoonEffectsOff,
 	)
 	return err
 }

@@ -144,13 +144,36 @@ type Settings struct {
 	GiftTitleSize      int
 	GiftSubtitleHidden bool
 	GiftSubtitleSize   int
+	// The same per-element display for the other built-in homepage
+	// sections: venues, soundtrack, places and honeymoon each carry a
+	// title and a subtitle with the same defaults as above.
+	VenuesTitleHidden        bool
+	VenuesTitleSize          int
+	VenuesSubtitleHidden     bool
+	VenuesSubtitleSize       int
+	SoundtrackTitleHidden    bool
+	SoundtrackTitleSize      int
+	SoundtrackSubtitleHidden bool
+	SoundtrackSubtitleSize   int
+	PlacesTitleHidden        bool
+	PlacesTitleSize          int
+	PlacesSubtitleHidden     bool
+	PlacesSubtitleSize       int
+	HoneymoonTitleHidden     bool
+	HoneymoonTitleSize       int
+	HoneymoonSubtitleHidden  bool
+	HoneymoonSubtitleSize    int
 	// Texture and dimming switches, one per surface: the landing and gift
 	// sections of the homepage, and the whole invitation page. Off means
 	// the grain texture and the background dimming wash are not rendered.
 	// False (on) is the default and the zero value.
-	LandingEffectsOff  bool
-	RegistryEffectsOff bool
-	LetterEffectsOff   bool
+	LandingEffectsOff    bool
+	RegistryEffectsOff   bool
+	LetterEffectsOff     bool
+	VenuesEffectsOff     bool
+	SoundtrackEffectsOff bool
+	PlacesEffectsOff     bool
+	HoneymoonEffectsOff  bool
 }
 
 func (s Settings) IsConfigured() bool {
@@ -248,6 +271,14 @@ type CustomSection struct {
 	BodyMediaID    int
 	SortOrder      int
 	CreatedAt      Timestamp
+	// Per-element text display, same defaults as the built-in sections:
+	// shown at 100% with the effects on, so the zero value renders
+	// exactly like the site before these fields existed.
+	TitleHidden    bool
+	TitleSize      int
+	SubtitleHidden bool
+	SubtitleSize   int
+	EffectsOff     bool
 }
 
 type Guest struct {
