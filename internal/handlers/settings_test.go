@@ -335,6 +335,12 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	form.Set("custom_section_position_0", "3")
 	form.Set("custom_section_header_en_0", "Photos")
 	form.Set("custom_section_desktop_0", pngDataURI(t, "photos"))
+	// display fields ride the same card: hidden title at 150%, subtitle
+	// at 80%, effects off
+	form.Set("custom_section_title_show_0", "0")
+	form.Set("custom_section_title_size_0", "150")
+	form.Set("custom_section_subtitle_size_0", "80")
+	form.Set("custom_section_effects_0", "off")
 	status, _, _ := postForm(t, app, "/dashboard/settings", form)
 	if status != 302 {
 		t.Fatalf("header+image save: status %d, want 302", status)
@@ -345,6 +351,9 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	}
 	if len(sections) != 1 || sections[0].HeaderEn != "Photos" || sections[0].DesktopMediaID == 0 {
 		t.Errorf("sections after header+image save = %+v", sections)
+	}
+	if !sections[0].TitleHidden || sections[0].TitleSize != 150 || sections[0].SubtitleHidden || sections[0].SubtitleSize != 80 || !sections[0].EffectsOff {
+		t.Errorf("sections after header+image save display = %+v, want hidden 150 shown 80 off", sections[0])
 	}
 
 	// header + body, no image; Italian-only header and body
@@ -396,6 +405,43 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	}
 	if len(sections) != 0 {
 		t.Errorf("sections after clear = %+v", sections)
+	}
+}
+
+func TestSaveSettingsCustomSectionDisplayRejections(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(form url.Values)
+	}{
+		{"invalid visibility", func(f url.Values) { f.Set("custom_section_title_show_0", "maybe") }},
+		{"invalid size", func(f url.Values) { f.Set("custom_section_subtitle_size_0", "big") }},
+		{"invalid effects", func(f url.Values) { f.Set("custom_section_effects_0", "dim") }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupDB(t)
+			configureSettings(t, nil)
+			app := newTestApp()
+			defer app.Shutdown()
+
+			form := baseSettingsForm()
+			form.Set("custom_section_count", "1")
+			form.Set("custom_section_position_0", "3")
+			form.Set("custom_section_header_en_0", "Photos")
+			form.Set("custom_section_desktop_0", pngDataURI(t, "photos"))
+			tc.mutate(form)
+			status, _, _ := postForm(t, app, "/dashboard/settings", form)
+			if status != 400 {
+				t.Errorf("status %d, want 400", status)
+			}
+			sections, err := database.GetCustomSections()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(sections) != 0 {
+				t.Errorf("sections changed after rejection: %+v", sections)
+			}
+		})
 	}
 }
 
