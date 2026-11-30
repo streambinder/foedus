@@ -250,6 +250,40 @@ func textSizeInputValue(pct int) string {
 	return strconv.Itoa(models.ClampTextSize(pct))
 }
 
+// lowerFirst lowercases the first letter of s, for the "Show the ..."
+// aria-labels of the text rows, which read as a sentence.
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
+}
+
+// textDisplayRow renders one show/hide select plus size input for a
+// built-in section text: field is the form field prefix, label the row
+// label, hidden and size the stored values. One component serves every
+// row of the panel instead of fourteen copies of the same markup.
+templ textDisplayRow(field string, label string, hidden bool, size int) {
+	<label>{ label }</label>
+	<div class="grid">
+		<select name={ field + "_show" } aria-label={ "Show the " + lowerFirst(label) }>
+			<option value="1" selected?={ !hidden }>Show</option>
+			<option value="0" selected?={ hidden }>Hide</option>
+		</select>
+		<input type="number" name={ field + "_size" } min="50" max="200" step="5" value={ textSizeInputValue(size) } aria-label={ label + " size in percent" }/>
+	</div>
+}
+
+// effectsRow renders one texture and dimming on/off select for a built-in
+// section or the invitation letter.
+templ effectsRow(field string, id string, label string, off bool) {
+	<label>{ label }</label>
+	<select name={ field } id={ id }>
+		<option value="on" selected?={ !off }>On</option>
+		<option value="off" selected?={ off }>Off</option>
+	</select>
+}
+
 // find invitation code for a guest by their invitation_id
 func guestInvitationCode(invitations []models.Invitation, invitationID *int) string {
 	if invitationID == nil {
@@ -1104,153 +1138,27 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 					<div id="settings-section-text-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-section-text" aria-labelledby="settings-section-text-heading">
 						<div class="accordion-body settings-section-body">
 							<p class="muted">Sizes are a percent of the default text size. The date hides the day and the time hides the hour separately, so the hour can be removed from the landing section while the date stays.</p>
-							<label>Landing label</label>
-							<div class="grid">
-								<select name="hero_kicker_show" aria-label="Show the landing label">
-									<option value="1" selected?={ !settings.HeroKickerHidden }>Show</option>
-									<option value="0" selected?={ settings.HeroKickerHidden }>Hide</option>
-								</select>
-								<input type="number" name="hero_kicker_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroKickerSize) } aria-label="Landing label size in percent"/>
-							</div>
-							<label>Couple names</label>
-							<div class="grid">
-								<select name="hero_names_show" aria-label="Show the couple names">
-									<option value="1" selected?={ !settings.HeroNamesHidden }>Show</option>
-									<option value="0" selected?={ settings.HeroNamesHidden }>Hide</option>
-								</select>
-								<input type="number" name="hero_names_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroNamesSize) } aria-label="Couple names size in percent"/>
-							</div>
-							<label>Date</label>
-							<div class="grid">
-								<select name="hero_date_show" aria-label="Show the date">
-									<option value="1" selected?={ !settings.HeroDateHidden }>Show</option>
-									<option value="0" selected?={ settings.HeroDateHidden }>Hide</option>
-								</select>
-								<input type="number" name="hero_date_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroDateSize) } aria-label="Date size in percent"/>
-							</div>
-							<label>Time</label>
-							<div class="grid">
-								<select name="hero_time_show" aria-label="Show the time">
-									<option value="1" selected?={ !settings.HeroTimeHidden }>Show</option>
-									<option value="0" selected?={ settings.HeroTimeHidden }>Hide</option>
-								</select>
-								<input type="number" name="hero_time_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroTimeSize) } aria-label="Time size in percent"/>
-							</div>
-							<label>Gift title</label>
-							<div class="grid">
-								<select name="gift_title_show" aria-label="Show the gift title">
-									<option value="1" selected?={ !settings.GiftTitleHidden }>Show</option>
-									<option value="0" selected?={ settings.GiftTitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="gift_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.GiftTitleSize) } aria-label="Gift title size in percent"/>
-							</div>
-							<label>Gift subtitle</label>
-							<div class="grid">
-								<select name="gift_subtitle_show" aria-label="Show the gift subtitle">
-									<option value="1" selected?={ !settings.GiftSubtitleHidden }>Show</option>
-									<option value="0" selected?={ settings.GiftSubtitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="gift_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.GiftSubtitleSize) } aria-label="Gift subtitle size in percent"/>
-							</div>
-							<label>Venues title</label>
-							<div class="grid">
-								<select name="venues_title_show" aria-label="Show the venues title">
-									<option value="1" selected?={ !settings.VenuesTitleHidden }>Show</option>
-									<option value="0" selected?={ settings.VenuesTitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="venues_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.VenuesTitleSize) } aria-label="Venues title size in percent"/>
-							</div>
-							<label>Venues subtitle</label>
-							<div class="grid">
-								<select name="venues_subtitle_show" aria-label="Show the venues subtitle">
-									<option value="1" selected?={ !settings.VenuesSubtitleHidden }>Show</option>
-									<option value="0" selected?={ settings.VenuesSubtitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="venues_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.VenuesSubtitleSize) } aria-label="Venues subtitle size in percent"/>
-							</div>
-							<label>Soundtrack title</label>
-							<div class="grid">
-								<select name="soundtrack_title_show" aria-label="Show the soundtrack title">
-									<option value="1" selected?={ !settings.SoundtrackTitleHidden }>Show</option>
-									<option value="0" selected?={ settings.SoundtrackTitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="soundtrack_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.SoundtrackTitleSize) } aria-label="Soundtrack title size in percent"/>
-							</div>
-							<label>Soundtrack subtitle</label>
-							<div class="grid">
-								<select name="soundtrack_subtitle_show" aria-label="Show the soundtrack subtitle">
-									<option value="1" selected?={ !settings.SoundtrackSubtitleHidden }>Show</option>
-									<option value="0" selected?={ settings.SoundtrackSubtitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="soundtrack_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.SoundtrackSubtitleSize) } aria-label="Soundtrack subtitle size in percent"/>
-							</div>
-							<label>Places title</label>
-							<div class="grid">
-								<select name="places_title_show" aria-label="Show the places title">
-									<option value="1" selected?={ !settings.PlacesTitleHidden }>Show</option>
-									<option value="0" selected?={ settings.PlacesTitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="places_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.PlacesTitleSize) } aria-label="Places title size in percent"/>
-							</div>
-							<label>Places subtitle</label>
-							<div class="grid">
-								<select name="places_subtitle_show" aria-label="Show the places subtitle">
-									<option value="1" selected?={ !settings.PlacesSubtitleHidden }>Show</option>
-									<option value="0" selected?={ settings.PlacesSubtitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="places_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.PlacesSubtitleSize) } aria-label="Places subtitle size in percent"/>
-							</div>
-							<label>Honeymoon title</label>
-							<div class="grid">
-								<select name="honeymoon_title_show" aria-label="Show the honeymoon title">
-									<option value="1" selected?={ !settings.HoneymoonTitleHidden }>Show</option>
-									<option value="0" selected?={ settings.HoneymoonTitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="honeymoon_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HoneymoonTitleSize) } aria-label="Honeymoon title size in percent"/>
-							</div>
-							<label>Honeymoon subtitle</label>
-							<div class="grid">
-								<select name="honeymoon_subtitle_show" aria-label="Show the honeymoon subtitle">
-									<option value="1" selected?={ !settings.HoneymoonSubtitleHidden }>Show</option>
-									<option value="0" selected?={ settings.HoneymoonSubtitleHidden }>Hide</option>
-								</select>
-								<input type="number" name="honeymoon_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HoneymoonSubtitleSize) } aria-label="Honeymoon subtitle size in percent"/>
-							</div>
-							<label>Landing texture and dimming</label>
-							<select name="landing_effects" id="landing-effects">
-								<option value="on" selected?={ !settings.LandingEffectsOff }>On</option>
-								<option value="off" selected?={ settings.LandingEffectsOff }>Off</option>
-							</select>
-							<label>Gift section texture and dimming</label>
-							<select name="registry_effects" id="registry-effects">
-								<option value="on" selected?={ !settings.RegistryEffectsOff }>On</option>
-								<option value="off" selected?={ settings.RegistryEffectsOff }>Off</option>
-							</select>
-							<label>Venues texture and dimming</label>
-							<select name="venues_effects" id="venues-effects">
-								<option value="on" selected?={ !settings.VenuesEffectsOff }>On</option>
-								<option value="off" selected?={ settings.VenuesEffectsOff }>Off</option>
-							</select>
-							<label>Soundtrack texture and dimming</label>
-							<select name="soundtrack_effects" id="soundtrack-effects">
-								<option value="on" selected?={ !settings.SoundtrackEffectsOff }>On</option>
-								<option value="off" selected?={ settings.SoundtrackEffectsOff }>Off</option>
-							</select>
-							<label>Places texture and dimming</label>
-							<select name="places_effects" id="places-effects">
-								<option value="on" selected?={ !settings.PlacesEffectsOff }>On</option>
-								<option value="off" selected?={ settings.PlacesEffectsOff }>Off</option>
-							</select>
-							<label>Honeymoon texture and dimming</label>
-							<select name="honeymoon_effects" id="honeymoon-effects">
-								<option value="on" selected?={ !settings.HoneymoonEffectsOff }>On</option>
-								<option value="off" selected?={ settings.HoneymoonEffectsOff }>Off</option>
-							</select>
-							<label>Invitation letter texture and dimming</label>
-							<select name="letter_effects" id="letter-effects">
-								<option value="on" selected?={ !settings.LetterEffectsOff }>On</option>
-								<option value="off" selected?={ settings.LetterEffectsOff }>Off</option>
-							</select>
+							@textDisplayRow("hero_kicker", "Landing label", settings.HeroKickerHidden, settings.HeroKickerSize)
+							@textDisplayRow("hero_names", "Couple names", settings.HeroNamesHidden, settings.HeroNamesSize)
+							@textDisplayRow("hero_date", "Date", settings.HeroDateHidden, settings.HeroDateSize)
+							@textDisplayRow("hero_time", "Time", settings.HeroTimeHidden, settings.HeroTimeSize)
+							@textDisplayRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize)
+							@textDisplayRow("gift_subtitle", "Gift subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize)
+							@textDisplayRow("venues_title", "Venues title", settings.VenuesTitleHidden, settings.VenuesTitleSize)
+							@textDisplayRow("venues_subtitle", "Venues subtitle", settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize)
+							@textDisplayRow("soundtrack_title", "Soundtrack title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize)
+							@textDisplayRow("soundtrack_subtitle", "Soundtrack subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize)
+							@textDisplayRow("places_title", "Places title", settings.PlacesTitleHidden, settings.PlacesTitleSize)
+							@textDisplayRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize)
+							@textDisplayRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize)
+							@textDisplayRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize)
+							@effectsRow("landing_effects", "landing-effects", "Landing texture and dimming", settings.LandingEffectsOff)
+							@effectsRow("registry_effects", "registry-effects", "Gift section texture and dimming", settings.RegistryEffectsOff)
+							@effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", settings.VenuesEffectsOff)
+							@effectsRow("soundtrack_effects", "soundtrack-effects", "Soundtrack texture and dimming", settings.SoundtrackEffectsOff)
+							@effectsRow("places_effects", "places-effects", "Places texture and dimming", settings.PlacesEffectsOff)
+							@effectsRow("honeymoon_effects", "honeymoon-effects", "Honeymoon texture and dimming", settings.HoneymoonEffectsOff)
+							@effectsRow("letter_effects", "letter-effects", "Invitation letter texture and dimming", settings.LetterEffectsOff)
 						</div>
 					</div>
 				</div>

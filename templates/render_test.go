@@ -23,6 +23,43 @@ func render(t *testing.T, component templ.Component) string {
 
 func boolPtr(v bool) *bool { return &v }
 
+// nonBufferWriter is an io.Writer around a bytes.Buffer that is not itself
+// a *bytes.Buffer: rendering to it takes templ's pooled-buffer path, the
+// one production takes with the HTTP response writer, and releases the
+// buffer on return.
+type nonBufferWriter struct{ buf *bytes.Buffer }
+
+func (w nonBufferWriter) Write(p []byte) (int, error) { return w.buf.Write(p) }
+
+func TestRenderToNonBufferWriter(t *testing.T) {
+	settings, content, items, claimed := homeFixtures()
+	dashSettings, dashContent, guests, invitations := dashboardFixtures()
+	customPlan := homeSectionPlan{order: []string{"#custom-7"}}
+	cases := []struct {
+		name      string
+		component templ.Component
+		want      string
+	}{
+		{"text row", textDisplayRow("venues_title", "Venues title", false, 100), `name="venues_title_show"`},
+		{"effects row", effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", false), `name="venues_effects"`},
+		{"home", Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}), "Davide"},
+		{"custom section", CustomSection(models.CustomSection{ID: 7, Position: 2, HeaderEn: "Extra", BodyEn: "More"}, customPlan, "en"), `<h2 class="section-title">Extra</h2>`},
+		{"settings results", SettingsResults(dashSettings, dashContent, "csrf", "", i18n.NewT("en"), "en"), `name="venues_title_show"`},
+		{"dashboard", Dashboard(dashSettings, dashContent, guests, nil, 1, 1, 0, 0, nil, 1, 1, nil, invitations, invitations, 1, 1, "", nil, nil, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, "", "csrf", "", "", i18n.NewT("en"), "en"), "Ada"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := tc.component.Render(context.Background(), nonBufferWriter{buf: &buf}); err != nil {
+				t.Fatalf("render failed: %v", err)
+			}
+			if !strings.Contains(buf.String(), tc.want) {
+				t.Errorf("non-buffer render missing %q", tc.want)
+			}
+		})
+	}
+}
+
 func fullSettings() models.Settings {
 	return models.Settings{
 		GroomName: "Davide", BrideName: "Agnese",
