@@ -182,8 +182,140 @@ func TestTextScaleVars(t *testing.T) {
 	settings := fullSettings()
 	settings.HeroKickerSize = 150
 	settings.HeroDateSize = 80
-	if got := textScaleVars(settings); got != "--hero-kicker-scale:1.5;--hero-date-scale:0.8;" {
+	settings.VenuesTitleSize = 120
+	settings.PlacesSubtitleSize = 50
+	if got := textScaleVars(settings); got != "--hero-kicker-scale:1.5;--hero-date-scale:0.8;--venues-title-scale:1.2;--places-subtitle-scale:0.5;" {
 		t.Errorf("vars = %q", got)
+	}
+	// a custom section carries its own scales inline, not on the page
+	if got := customSectionStyle(models.CustomSection{}); got != "" {
+		t.Errorf("zero custom section style = %q, want empty", got)
+	}
+	if got := customSectionStyle(models.CustomSection{TitleSize: 150, SubtitleSize: 80}); got != "--custom-title-scale:1.5;--custom-subtitle-scale:0.8;" {
+		t.Errorf("custom section style = %q", got)
+	}
+}
+
+func TestRenderHomeSectionTextToggles(t *testing.T) {
+	settings, content, items, claimed := homeFixtures()
+	translator := i18n.NewTWithOverrides("en", map[string]string{
+		"home.venues_description":    "Where it happens",
+		"home.places_description":    "Our story so far",
+		"home.honeymoon_description": "After the party",
+	})
+
+	// defaults: every built-in section shows its title and subtitle and
+	// keeps its effects
+	out := render(t, Home(settings, content, items, claimed, true, false, false, "", false, translator, "en", OGMeta{}))
+	for _, want := range []string{
+		`<h2 class="section-title">Location</h2>`, "Where it happens",
+		`<h2 class="section-title">Soundtrack</h2>`, "Help us out building the playlist",
+		`<h2 class="section-title">Our places</h2>`, "Our story so far",
+		`<h2 class="section-title">Honeymoon</h2>`, "After the party",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("default home missing %q", want)
+		}
+	}
+	if strings.Contains(out, "vp-section-no-effects") {
+		t.Error("default home carries the no-effects class")
+	}
+
+	// hidden texts disappear, sizes ride on the page style, effects off
+	// marks each of the four sections
+	settings.VenuesTitleHidden = true
+	settings.VenuesSubtitleHidden = true
+	settings.SoundtrackTitleHidden = true
+	settings.SoundtrackSubtitleHidden = true
+	settings.PlacesTitleHidden = true
+	settings.PlacesSubtitleHidden = true
+	settings.HoneymoonTitleHidden = true
+	settings.HoneymoonSubtitleHidden = true
+	settings.VenuesTitleSize = 150
+	settings.SoundtrackSubtitleSize = 80
+	settings.PlacesTitleSize = 120
+	settings.HoneymoonSubtitleSize = 50
+	settings.VenuesEffectsOff = true
+	settings.SoundtrackEffectsOff = true
+	settings.PlacesEffectsOff = true
+	settings.HoneymoonEffectsOff = true
+	out = render(t, Home(settings, content, items, claimed, true, false, false, "", false, translator, "en", OGMeta{}))
+	for _, absent := range []string{
+		`<h2 class="section-title">Location</h2>`, "Where it happens",
+		`<h2 class="section-title">Soundtrack</h2>`, "Help us out building the playlist",
+		`<h2 class="section-title">Our places</h2>`, "Our story so far",
+		`<h2 class="section-title">Honeymoon</h2>`, "After the party",
+	} {
+		if strings.Contains(out, absent) {
+			t.Errorf("hidden home renders %q", absent)
+		}
+	}
+	for _, want := range []string{
+		"--venues-title-scale:1.5;", "--soundtrack-subtitle-scale:0.8;",
+		"--places-title-scale:1.2;", "--honeymoon-subtitle-scale:0.5;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("sized home missing %q", want)
+		}
+	}
+	if got := strings.Count(out, "vp-section-no-effects"); got != 4 {
+		t.Errorf("no-effects class appears %d times, want once per toggled section", got)
+	}
+}
+
+func TestRenderHomeCustomSectionTextToggles(t *testing.T) {
+	settings := fullSettings()
+	settings.SpotifyPlaylist = ""
+	content := HomeContent{
+		CustomSections: []models.CustomSection{
+			{ID: 7, Position: 2, HeaderEn: "Extra", HeaderIt: "Extra", SubtitleEn: "More to come", BodyEn: "More", BodyIt: "Altro", DesktopMediaID: 51, MobileMediaID: 52},
+			{ID: 8, Position: 99, HeaderEn: "Last", HeaderIt: "Ultima", SubtitleEn: "The end", BodyEn: "End", BodyIt: "Fine"},
+		},
+	}
+
+	// defaults: every custom section shows its header and subtitle and
+	// keeps its effects
+	out := render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	for _, want := range []string{
+		`<h2 class="section-title">Extra</h2>`, "More to come",
+		`<h2 class="section-title">Last</h2>`, "The end",
+		`<p class="custom-section-body">More</p>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("default custom sections missing %q", want)
+		}
+	}
+	if strings.Contains(out, "vp-section-no-effects") || strings.Contains(out, "--custom-title-scale") {
+		t.Error("default custom sections carry display overrides")
+	}
+
+	// hidden texts disappear from the first section only, its sizes ride
+	// inline on the section, and the effects switch marks it alone; the
+	// body text stays, since only the header and subtitle are toggled
+	content.CustomSections[0].TitleHidden = true
+	content.CustomSections[0].SubtitleHidden = true
+	content.CustomSections[0].TitleSize = 150
+	content.CustomSections[0].SubtitleSize = 80
+	content.CustomSections[0].EffectsOff = true
+	out = render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	for _, absent := range []string{
+		`<h2 class="section-title">Extra</h2>`, "More to come",
+	} {
+		if strings.Contains(out, absent) {
+			t.Errorf("hidden custom section renders %q", absent)
+		}
+	}
+	for _, want := range []string{
+		`<h2 class="section-title">Last</h2>`, "The end",
+		`<p class="custom-section-body">More</p>`,
+		`--custom-title-scale:1.5;--custom-subtitle-scale:0.8;`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("toggled custom sections missing %q", want)
+		}
+	}
+	if got := strings.Count(out, "vp-section-no-effects"); got != 1 {
+		t.Errorf("no-effects class appears %d times, want once for the toggled section", got)
 	}
 }
 
