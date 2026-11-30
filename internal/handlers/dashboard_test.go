@@ -198,8 +198,21 @@ func TestSaveSettingsTextDisplay(t *testing.T) {
 	form.Set("hero_time_show", "0")
 	form.Set("gift_title_show", "0")
 	form.Set("gift_subtitle_size", "130")
+	form.Set("venues_title_show", "0")
+	form.Set("venues_title_size", "150")
+	form.Set("venues_subtitle_size", "80")
+	form.Set("soundtrack_title_show", "0")
+	form.Set("soundtrack_subtitle_size", "130")
+	form.Set("places_title_size", "120")
+	form.Set("places_subtitle_show", "0")
+	form.Set("honeymoon_title_show", "0")
+	form.Set("honeymoon_subtitle_size", "50")
 	form.Set("landing_effects", "off")
 	form.Set("letter_effects", "off")
+	form.Set("venues_effects", "off")
+	form.Set("soundtrack_effects", "off")
+	form.Set("places_effects", "off")
+	form.Set("honeymoon_effects", "off")
 	status, _, _ := postForm(t, app, "/dashboard/settings", form)
 	if status != 302 {
 		t.Fatalf("status %d, want 302", status)
@@ -228,6 +241,26 @@ func TestSaveSettingsTextDisplay(t *testing.T) {
 		t.Errorf("effects off landing %v registry %v letter %v, want true/false/true",
 			saved.LandingEffectsOff, saved.RegistryEffectsOff, saved.LetterEffectsOff)
 	}
+	if !saved.VenuesTitleHidden || saved.VenuesTitleSize != 150 || saved.VenuesSubtitleHidden || saved.VenuesSubtitleSize != 80 {
+		t.Errorf("venues = title hidden %v size %d subtitle hidden %v size %d, want true/150/false/80",
+			saved.VenuesTitleHidden, saved.VenuesTitleSize, saved.VenuesSubtitleHidden, saved.VenuesSubtitleSize)
+	}
+	if !saved.SoundtrackTitleHidden || saved.SoundtrackSubtitleHidden || saved.SoundtrackSubtitleSize != 130 {
+		t.Errorf("soundtrack = title hidden %v subtitle hidden %v size %d, want true/false/130",
+			saved.SoundtrackTitleHidden, saved.SoundtrackSubtitleHidden, saved.SoundtrackSubtitleSize)
+	}
+	if saved.PlacesTitleHidden || saved.PlacesTitleSize != 120 || !saved.PlacesSubtitleHidden {
+		t.Errorf("places = title hidden %v size %d subtitle hidden %v, want false/120/true",
+			saved.PlacesTitleHidden, saved.PlacesTitleSize, saved.PlacesSubtitleHidden)
+	}
+	if !saved.HoneymoonTitleHidden || saved.HoneymoonSubtitleHidden || saved.HoneymoonSubtitleSize != 50 {
+		t.Errorf("honeymoon = title hidden %v subtitle hidden %v size %d, want true/false/50",
+			saved.HoneymoonTitleHidden, saved.HoneymoonSubtitleHidden, saved.HoneymoonSubtitleSize)
+	}
+	if !saved.VenuesEffectsOff || !saved.SoundtrackEffectsOff || !saved.PlacesEffectsOff || !saved.HoneymoonEffectsOff {
+		t.Errorf("effects off venues %v soundtrack %v places %v honeymoon %v, want all true",
+			saved.VenuesEffectsOff, saved.SoundtrackEffectsOff, saved.PlacesEffectsOff, saved.HoneymoonEffectsOff)
+	}
 }
 
 func TestSaveSettingsTextDisplayRejections(t *testing.T) {
@@ -238,6 +271,9 @@ func TestSaveSettingsTextDisplayRejections(t *testing.T) {
 		{"invalid visibility", func(f url.Values) { f.Set("hero_kicker_show", "maybe") }},
 		{"invalid size", func(f url.Values) { f.Set("hero_kicker_size", "big") }},
 		{"invalid effects", func(f url.Values) { f.Set("landing_effects", "dim") }},
+		{"invalid section visibility", func(f url.Values) { f.Set("venues_title_show", "maybe") }},
+		{"invalid section size", func(f url.Values) { f.Set("places_title_size", "big") }},
+		{"invalid section effects", func(f url.Values) { f.Set("honeymoon_effects", "dim") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

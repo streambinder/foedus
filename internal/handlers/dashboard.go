@@ -759,6 +759,10 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_position_%d", index), "value", rawPosition)
 			return nil, fiber.NewError(400, "custom section needs a position of 1 or above")
 		}
+		display, err := parseCustomSectionDisplay(field, logger, index)
+		if err != nil {
+			return nil, err
+		}
 		sections = append(sections, models.CustomSection{
 			Position:       position,
 			HeaderIt:       headerIt,
@@ -770,6 +774,11 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 			DesktopMediaID: desktopMediaID,
 			MobileMediaID:  mobileMediaID,
 			BodyMediaID:    bodyMediaID,
+			TitleHidden:    display.TitleHidden,
+			TitleSize:      display.TitleSize,
+			SubtitleHidden: display.SubtitleHidden,
+			SubtitleSize:   display.SubtitleSize,
+			EffectsOff:     display.EffectsOff,
 		})
 	}
 	// guard against a silent wipe: if the form claimed N section cards but
@@ -782,6 +791,63 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 		return nil, fiber.NewError(400, "custom section data missing — not saved")
 	}
 	return sections, nil
+}
+
+// parseCustomSectionDisplay reads one card's title and subtitle
+// visibility and size and its effects switch. Empty keeps the current
+// rendering (shown at 100% with the effects on); anything outside the
+// allowed values rejects the save, and sizes clamp to range.
+func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, index int) (models.CustomSection, error) {
+	var display models.CustomSection
+	for _, vis := range []struct {
+		name   string
+		target *bool
+	}{
+		{"title_show", &display.TitleHidden},
+		{"subtitle_show", &display.SubtitleHidden},
+	} {
+		raw := field(vis.name)
+		switch raw {
+		case "", "1":
+			*vis.target = false
+		case "0":
+			*vis.target = true
+		default:
+			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_%s_%d", vis.name, index), "value", raw)
+			return display, fiber.NewError(400, "invalid custom section visibility")
+		}
+	}
+	for _, size := range []struct {
+		name   string
+		target *int
+	}{
+		{"title_size", &display.TitleSize},
+		{"subtitle_size", &display.SubtitleSize},
+	} {
+		raw := field(size.name)
+		switch {
+		case raw == "":
+			*size.target = models.DefaultTextSize
+		default:
+			pct, err := strconv.Atoi(raw)
+			if err != nil {
+				logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_%s_%d", size.name, index), "value", raw)
+				return display, fiber.NewError(400, "invalid custom section size")
+			}
+			*size.target = models.ClampTextSize(pct)
+		}
+	}
+	raw := field("effects")
+	switch raw {
+	case "", "on":
+		display.EffectsOff = false
+	case "off":
+		display.EffectsOff = true
+	default:
+		logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_effects_%d", index), "value", raw)
+		return display, fiber.NewError(400, "invalid custom section effects")
+	}
+	return display, nil
 }
 
 func SaveSettings(c *fiber.Ctx) error {
@@ -889,6 +955,14 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"hero_time_show", &updated.HeroTimeHidden},
 			{"gift_title_show", &updated.GiftTitleHidden},
 			{"gift_subtitle_show", &updated.GiftSubtitleHidden},
+			{"venues_title_show", &updated.VenuesTitleHidden},
+			{"venues_subtitle_show", &updated.VenuesSubtitleHidden},
+			{"soundtrack_title_show", &updated.SoundtrackTitleHidden},
+			{"soundtrack_subtitle_show", &updated.SoundtrackSubtitleHidden},
+			{"places_title_show", &updated.PlacesTitleHidden},
+			{"places_subtitle_show", &updated.PlacesSubtitleHidden},
+			{"honeymoon_title_show", &updated.HoneymoonTitleHidden},
+			{"honeymoon_subtitle_show", &updated.HoneymoonSubtitleHidden},
 		} {
 			raw := strings.TrimSpace(c.FormValue(vis.field))
 			switch raw {
@@ -911,6 +985,14 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"hero_time_size", &updated.HeroTimeSize},
 			{"gift_title_size", &updated.GiftTitleSize},
 			{"gift_subtitle_size", &updated.GiftSubtitleSize},
+			{"venues_title_size", &updated.VenuesTitleSize},
+			{"venues_subtitle_size", &updated.VenuesSubtitleSize},
+			{"soundtrack_title_size", &updated.SoundtrackTitleSize},
+			{"soundtrack_subtitle_size", &updated.SoundtrackSubtitleSize},
+			{"places_title_size", &updated.PlacesTitleSize},
+			{"places_subtitle_size", &updated.PlacesSubtitleSize},
+			{"honeymoon_title_size", &updated.HoneymoonTitleSize},
+			{"honeymoon_subtitle_size", &updated.HoneymoonSubtitleSize},
 		} {
 			raw := strings.TrimSpace(c.FormValue(size.field))
 			switch {
@@ -934,6 +1016,10 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"landing_effects", &updated.LandingEffectsOff},
 			{"registry_effects", &updated.RegistryEffectsOff},
 			{"letter_effects", &updated.LetterEffectsOff},
+			{"venues_effects", &updated.VenuesEffectsOff},
+			{"soundtrack_effects", &updated.SoundtrackEffectsOff},
+			{"places_effects", &updated.PlacesEffectsOff},
+			{"honeymoon_effects", &updated.HoneymoonEffectsOff},
 		} {
 			raw := strings.TrimSpace(c.FormValue(eff.field))
 			switch raw {
