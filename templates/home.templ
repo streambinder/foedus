@@ -276,6 +276,35 @@ func textScaleVars(settings models.Settings) string {
 		{"--hero-time-scale", settings.HeroTimeSize},
 		{"--gift-title-scale", settings.GiftTitleSize},
 		{"--gift-subtitle-scale", settings.GiftSubtitleSize},
+		{"--venues-title-scale", settings.VenuesTitleSize},
+		{"--venues-subtitle-scale", settings.VenuesSubtitleSize},
+		{"--soundtrack-title-scale", settings.SoundtrackTitleSize},
+		{"--soundtrack-subtitle-scale", settings.SoundtrackSubtitleSize},
+		{"--places-title-scale", settings.PlacesTitleSize},
+		{"--places-subtitle-scale", settings.PlacesSubtitleSize},
+		{"--honeymoon-title-scale", settings.HoneymoonTitleSize},
+		{"--honeymoon-subtitle-scale", settings.HoneymoonSubtitleSize},
+	} {
+		if value := textScaleValue(s.pct); value != "" {
+			b.WriteString(s.name + ":" + value + ";")
+		}
+	}
+	return b.String()
+}
+
+// customSectionStyle renders one custom section's title and subtitle
+// scales as inline CSS custom properties, only for sizes that differ from
+// the 100% default, so an untouched section adds nothing to its style.
+// Unlike the built-ins, whose scales ride on <html>, each custom section
+// carries its own: there is one row per section, not one per page.
+func customSectionStyle(section models.CustomSection) string {
+	var b strings.Builder
+	for _, s := range []struct {
+		name string
+		pct  int
+	}{
+		{"--custom-title-scale", section.TitleSize},
+		{"--custom-subtitle-scale", section.SubtitleSize},
 	} {
 		if value := textScaleValue(s.pct); value != "" {
 			b.WriteString(s.name + ":" + value + ";")
@@ -312,7 +341,7 @@ templ CustomSection(section models.CustomSection, plan homeSectionPlan, lang str
 	{{ header, subtitle, body, _ := customSectionText(section, lang) }}
 	{{ desktopMediaID, mobileMediaID := customSectionBackground(section) }}
 	{{ anchor := "#custom-" + strconv.Itoa(section.ID) }}
-	<section id={ "custom-" + strconv.Itoa(section.ID) } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0)) }>
+	<section id={ "custom-" + strconv.Itoa(section.ID) } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.EffectsOff)) } style={ customSectionStyle(section) }>
 		if desktopMediaID > 0 || mobileMediaID > 0 {
 			<picture class="vp-hero-background-layer" aria-hidden="true">
 				if desktopMediaID > 0 {
@@ -329,8 +358,10 @@ templ CustomSection(section models.CustomSection, plan homeSectionPlan, lang str
 		}
 		<div class="vp-section-inner">
 			<div class="section-heading">
-				<h2 class="section-title">{ header }</h2>
-				if subtitle != "" {
+				if !section.TitleHidden {
+					<h2 class="section-title">{ header }</h2>
+				}
+				if subtitle != "" && !section.SubtitleHidden {
 					<p class="section-subtitle">{ subtitle }</p>
 				}
 			</div>
@@ -402,7 +433,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(cs, plan, lang)
 		}
 		<!-- section 2: ceremony & celebration -->
-		<section id="venues" class="vp-section vp-venues">
+		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-effects", settings.VenuesEffectsOff)) }>
 			@Flora(settings, "bl")
 			@Flora(settings, "tr")
 			if prev := prevAnchor(plan.order, "#venues"); prev != "" {
@@ -412,8 +443,10 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 			<div class="vp-section-inner">
 				<div class="section-heading">
-					<h2 class="section-title">{ t("home.venues") }</h2>
-					if t("home.venues_description") != "" {
+					if !settings.VenuesTitleHidden {
+						<h2 class="section-title">{ t("home.venues") }</h2>
+					}
+					if t("home.venues_description") != "" && !settings.VenuesSubtitleHidden {
 						<p class="section-subtitle">{ t("home.venues_description") }</p>
 					}
 				</div>
@@ -547,7 +580,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: soundtrack (spotify collaborative playlist) -->
 		if hasSpotifyPlaylist(settings.SpotifyPlaylist) {
-			<section id="soundtrack" class="vp-section vp-soundtrack">
+			<section id="soundtrack" class={ templ.Classes("vp-section", "vp-soundtrack", templ.KV("vp-section-no-effects", settings.SoundtrackEffectsOff)) }>
 				if prev := prevAnchor(plan.order, "#soundtrack"); prev != "" {
 					<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label={ t("home.ceremony") }>
 						<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -555,10 +588,14 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				}
 				<div class="soundtrack-header">
 					<div class="section-heading soundtrack-heading">
-						<h2 class="section-title">{ t("home.soundtrack") }</h2>
+						if !settings.SoundtrackTitleHidden {
+							<h2 class="section-title">{ t("home.soundtrack") }</h2>
+						}
 						if settings.EventPassed() {
-							<p class="section-subtitle">{ t("home.soundtrack_event_passed_description") }</p>
-						} else if t("home.soundtrack_description") != "" {
+							if !settings.SoundtrackSubtitleHidden {
+								<p class="section-subtitle">{ t("home.soundtrack_event_passed_description") }</p>
+							}
+						} else if t("home.soundtrack_description") != "" && !settings.SoundtrackSubtitleHidden {
 							<p class="section-subtitle">{ t("home.soundtrack_description") }</p>
 						}
 						if soundtrackEnabled && !settings.EventPassed() {
@@ -626,7 +663,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 			<!-- section: places -->
 			if len(content.Places) > 0 {
-				<section id="places" class="vp-section vp-places" data-story-map-section="places">
+				<section id="places" class={ templ.Classes("vp-section", "vp-places", templ.KV("vp-section-no-effects", settings.PlacesEffectsOff)) } data-story-map-section="places">
 					if prev := prevAnchor(plan.order, "#places"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -640,8 +677,10 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 					</div>
 					<div class="vp-section-inner places-stage">
 						<div class="places-map-copy section-heading">
-							<h2 class="section-title">{ t("home.places") }</h2>
-							if t("home.places_description") != "" {
+							if !settings.PlacesTitleHidden {
+								<h2 class="section-title">{ t("home.places") }</h2>
+							}
+							if t("home.places_description") != "" && !settings.PlacesSubtitleHidden {
 								<p class="section-subtitle">{ t("home.places_description") }</p>
 							}
 						</div>
@@ -670,7 +709,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				@CustomSection(cs, plan, lang)
 			}
 			if len(content.Honeymoon) > 0 {
-				<section id="honeymoon" class="vp-section vp-honeymoon" data-story-map-section="honeymoon">
+				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-effects", settings.HoneymoonEffectsOff)) } data-story-map-section="honeymoon">
 					if prev := prevAnchor(plan.order, "#honeymoon"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -684,8 +723,10 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 					</div>
 					<div class="vp-section-inner places-stage">
 						<div class="places-map-copy section-heading">
-							<h2 class="section-title">{ t("home.honeymoon") }</h2>
-							if t("home.honeymoon_description") != "" {
+							if !settings.HoneymoonTitleHidden {
+								<h2 class="section-title">{ t("home.honeymoon") }</h2>
+							}
+							if t("home.honeymoon_description") != "" && !settings.HoneymoonSubtitleHidden {
 								<p class="section-subtitle">{ t("home.honeymoon_description") }</p>
 							}
 						</div>

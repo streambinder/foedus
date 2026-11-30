@@ -929,6 +929,58 @@ body:has(.hero) {
   font-size: calc(var(--fs-sm) * var(--gift-subtitle-scale, 1));
 }
 
+.vp-venues .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--venues-title-scale, 1)
+  );
+}
+
+.vp-venues .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--venues-subtitle-scale, 1));
+}
+
+.vp-soundtrack .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--soundtrack-title-scale, 1)
+  );
+}
+
+.vp-soundtrack .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--soundtrack-subtitle-scale, 1));
+}
+
+.vp-places .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--places-title-scale, 1)
+  );
+}
+
+.vp-places .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--places-subtitle-scale, 1));
+}
+
+.vp-honeymoon .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--honeymoon-title-scale, 1)
+  );
+}
+
+.vp-honeymoon .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--honeymoon-subtitle-scale, 1));
+}
+
+/* custom sections scale from the same defaults, but each section carries
+   its own custom properties inline on the section element, not on <html>. */
+.vp-custom-section .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--custom-title-scale, 1)
+  );
+}
+
+.vp-custom-section .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--custom-subtitle-scale, 1));
+}
+
 .invitation-page > .hero > h1 {
   margin-top: var(--sp-2);
 }
