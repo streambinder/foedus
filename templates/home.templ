@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/streambinder/foedus/internal/i18n"
 	"github.com/streambinder/foedus/internal/models"
@@ -241,6 +242,48 @@ func homepageHeroPreloads(heroBackground models.HeroBackground) []ImagePreload {
 	return preloads
 }
 
+// textScaleValue renders a text size percent as a CSS scale factor:
+// 125 becomes 1.25, 50 becomes 0.5. Values at or below zero mean unset
+// and fall back to the default; anything outside 50-200 clamps.
+func textScaleValue(pct int) string {
+	if pct <= 0 {
+		return ""
+	}
+	if pct < 50 {
+		pct = 50
+	}
+	if pct > 200 {
+		pct = 200
+	}
+	if pct == 100 {
+		return ""
+	}
+	return strconv.FormatFloat(float64(pct)/100, 'f', -1, 64)
+}
+
+// textScaleVars renders the per-element font-size scales as CSS custom
+// properties, only for sizes that differ from the 100% default, so an
+// untouched settings row adds nothing to the page style.
+func textScaleVars(settings models.Settings) string {
+	var b strings.Builder
+	for _, s := range []struct {
+		name string
+		pct  int
+	}{
+		{"--hero-kicker-scale", settings.HeroKickerSize},
+		{"--hero-names-scale", settings.HeroNamesSize},
+		{"--hero-date-scale", settings.HeroDateSize},
+		{"--hero-time-scale", settings.HeroTimeSize},
+		{"--gift-title-scale", settings.GiftTitleSize},
+		{"--gift-subtitle-scale", settings.GiftSubtitleSize},
+	} {
+		if value := textScaleValue(s.pct); value != "" {
+			b.WriteString(s.name + ":" + value + ";")
+		}
+	}
+	return b.String()
+}
+
 // homePageStyle renders the per-wedding homepage background as an inline CSS
 // custom property on <html>. Colours are re-validated here (defence in depth:
 // the dashboard already rejects anything that isn't #rrggbb), so a
@@ -251,7 +294,7 @@ func homePageStyle(settings models.Settings) string {
 	if models.IsHexColor(settings.HomeBgColor) {
 		bg = settings.HomeBgColor
 	}
-	return "--home-page-bg:" + bg + ";"
+	return "--home-page-bg:" + bg + ";" + textScaleVars(settings)
 }
 
 // heroAnchorClass maps the anchor setting to the landing section class. An
@@ -319,7 +362,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(cs, plan, lang)
 		}
 		<!-- section 1: title -->
-		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0)) }>
+		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-effects", settings.LandingEffectsOff)) }>
 			if content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0 {
 				<picture class="vp-hero-background-layer" aria-hidden="true">
 					if content.HeroBackground.DesktopMediaID > 0 {
@@ -330,14 +373,20 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				<div class="vp-hero-background-wash" aria-hidden="true"></div>
 			}
 			<div class="vp-section-inner">
-				<p class="hero-kicker">{ t("home.getting_married") }</p>
-				<h1>
-					{ settings.GroomName } <span class="amp">&amp;</span> { settings.BrideName }
-				</h1>
-				if settings.CeremonyDatetime != "" {
+				if !settings.HeroKickerHidden {
+					<p class="hero-kicker">{ t("home.getting_married") }</p>
+				}
+				if !settings.HeroNamesHidden {
+					<h1>
+						{ settings.GroomName } <span class="amp">&amp;</span> { settings.BrideName }
+					</h1>
+				}
+				if settings.CeremonyDatetime != "" && (!settings.HeroDateHidden || !settings.HeroTimeHidden) {
 					<p class="muted hero-datetime">
-						<span class="hero-datetime-date">{ i18n.FormatDatetimeDateLine(settings.CeremonyDatetime, lang) }</span>
-						if i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) != "" {
+						if !settings.HeroDateHidden {
+							<span class="hero-datetime-date">{ i18n.FormatDatetimeDateLine(settings.CeremonyDatetime, lang) }</span>
+						}
+						if !settings.HeroTimeHidden && i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) != "" {
 							<span class="hero-datetime-time">{ i18n.FormatDatetimeTimeLine(settings.CeremonyDatetime, lang) }</span>
 						}
 					</p>
@@ -654,7 +703,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: registry / gifts -->
 		if bankConfigured {
-			<section id="registry" class="vp-section vp-registry">
+			<section id="registry" class={ templ.Classes("vp-section", "vp-registry", templ.KV("vp-section-no-effects", settings.RegistryEffectsOff)) }>
 				@Flora(settings, "bl")
 				@Flora(settings, "tr")
 				if prev := prevAnchor(plan.order, "#registry"); prev != "" {
@@ -666,28 +715,42 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 					if settings.GiftsMode == models.GiftsModeCoordinate {
 						<div class="registry-v2">
 							<div class="section-heading">
-								<h2 class="section-title">{ t("home.registry_coordinate") }</h2>
-								if t("home.registry_description") != "" {
+								if !settings.GiftTitleHidden {
+									<h2 class="section-title">{ t("home.registry_coordinate") }</h2>
+								}
+								if t("home.registry_description") != "" && !settings.GiftSubtitleHidden {
 									<p class="section-subtitle">{ t("home.registry_description") }</p>
 								}
 							</div>
-							<div class="gift-coordinate-box">
-								<div class="gift-tile gift-coordinate-tile">
-									<div class="gift-tile-image">
-										<div class="free-gift-image-placeholder">
-											<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13"></path><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"></path></svg>
+							// the coordinate tile flips on its vertical axis: the
+							// front shows only the gift icon and the gift button,
+							// the back the IBAN and the beneficiary with the copy
+							// button. The back is hidden until the guest flips it.
+							<div class="gift-coordinate-box gift-flip">
+								<div class="gift-flip-inner">
+									<div class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-front">
+										<div class="gift-tile-image">
+											<div class="free-gift-image-placeholder">
+												<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13"></path><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"></path></svg>
+											</div>
+										</div>
+										<div class="gift-tile-body">
+											<button type="button" class="gift-tile-btn gift-flip-toggle" aria-expanded="false">{ t("home.registry_coordinate") }</button>
 										</div>
 									</div>
-									<div class="gift-tile-body">
-										<div class="gift-coordinate-field">
-											<span class="gift-coordinate-label">{ t("modal.iban") }</span>
-											<code id="coordinate-iban">{ settings.BankAccountIBAN }</code>
+									<div class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-back">
+										<div class="gift-tile-body">
+											<div class="gift-coordinate-field">
+												<span class="gift-coordinate-label">{ t("modal.iban") }</span>
+												<code id="coordinate-iban">{ settings.BankAccountIBAN }</code>
+											</div>
+											<div class="gift-coordinate-field">
+												<span class="gift-coordinate-label">{ t("modal.owner") }</span>
+												<span class="gift-coordinate-owner">{ settings.BankAccountHolder }</span>
+											</div>
+											<button type="button" class="gift-tile-btn copy-btn" data-target="coordinate-iban">{ t("btn.copy") }</button>
+											<button type="button" class="gift-tile-btn gift-flip-toggle" aria-expanded="false">{ t("btn.close") }</button>
 										</div>
-										<div class="gift-coordinate-field">
-											<span class="gift-coordinate-label">{ t("modal.owner") }</span>
-											<span class="gift-coordinate-owner">{ settings.BankAccountHolder }</span>
-										</div>
-										<button type="button" class="gift-tile-btn copy-btn" data-target="coordinate-iban">{ t("btn.copy") }</button>
 									</div>
 								</div>
 							</div>
@@ -695,8 +758,10 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 					} else {
 					<div class="registry-v2">
 						<div class="section-heading">
-							<h2 class="section-title">{ t("home.registry") }</h2>
-							if t("home.registry_description") != "" {
+							if !settings.GiftTitleHidden {
+								<h2 class="section-title">{ t("home.registry") }</h2>
+							}
+							if t("home.registry_description") != "" && !settings.GiftSubtitleHidden {
 								<p class="section-subtitle">{ t("home.registry_description") }</p>
 							}
 						</div>
@@ -1148,6 +1213,28 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 						);
 					});
 				});
+
+				// gift coordinate flip: the front button turns the tile to
+				// the bank coordinates on the back, the back button turns
+				// it back. Bound here, before the transfer-modal guard, so
+				// it also works when no transfer modal renders.
+				document
+					.querySelectorAll(".gift-flip-toggle")
+					.forEach(function (btn) {
+						btn.addEventListener("click", function () {
+							var flip = btn.closest(".gift-flip");
+							if (!flip) return;
+							var flipped = flip.classList.toggle("is-flipped");
+							flip
+								.querySelectorAll(".gift-flip-toggle")
+								.forEach(function (b) {
+									b.setAttribute(
+										"aria-expanded",
+										flipped ? "true" : "false",
+									);
+								});
+						});
+					});
 
 				var transferModal = document.getElementById("transfer-modal");
 				var pctModal = document.getElementById("pct-modal");

@@ -62,17 +62,21 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 	settings.GiftsMode = "coordinate"
 
 	out := render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("it"), "it", OGMeta{}))
-	// the single box is a gift tile like the wedding-list ones, wider so
-	// the IBAN and the beneficiary each fit on one line: the gift icon
-	// above the text, then a labelled IBAN field, a labelled beneficiary
-	// field in Playfair Display, and Copia below that, styled like the
-	// Dona button
+	// the single box flips on its vertical axis: the front holds the gift
+	// icon above the gift button, the back a labelled IBAN field, a
+	// labelled beneficiary field in Playfair Display, and Copia below
+	// that, styled like the Dona button
 	for _, want := range []string{
 		`id="coordinate-iban"`, "IT60X0542811101000000123456",
 		`class="gift-coordinate-owner"`, "Davide Pucci",
 		`data-target="coordinate-iban"`, ">Copia</button>",
 		`<h2 class="section-title">Regalo</h2>`, "Nessuna idea? Ci pensiamo noi.",
-		`class="gift-tile gift-coordinate-tile"`, `class="free-gift-image-placeholder"`,
+		`class="gift-coordinate-box gift-flip"`, `class="gift-flip-inner"`,
+		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-front"`,
+		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-back"`,
+		`class="free-gift-image-placeholder"`,
+		`class="gift-tile-btn gift-flip-toggle"`, `aria-expanded="false"`,
+		">Regalo</button>", ">Chiudi</button>",
 		`class="gift-tile-btn copy-btn"`,
 		`class="gift-coordinate-field"`, `class="gift-coordinate-label"`,
 		">IBAN</span>", ">Intestatario</span>",
@@ -84,6 +88,11 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 	if icon := strings.Index(out, `class="free-gift-image-placeholder"`); icon < 0 ||
 		strings.Index(out, `id="coordinate-iban"`) < icon {
 		t.Error("coordinate box must show the gift icon above the IBAN")
+	}
+	if front := strings.Index(out, `gift-flip-front`); front < 0 ||
+		strings.Index(out, `>Regalo</button>`) < front ||
+		strings.Index(out, `id="coordinate-iban"`) < strings.Index(out, `>Regalo</button>`) {
+		t.Error("coordinate box must keep the gift button on the front face and the IBAN on the back")
 	}
 	if iban := strings.Index(out, `id="coordinate-iban"`); iban < 0 ||
 		strings.Index(out, `class="gift-coordinate-owner"`) < iban ||
@@ -140,6 +149,95 @@ func TestRenderHomeGiftsStandardMode(t *testing.T) {
 	}
 	if strings.Contains(out, `id="coordinate-iban"`) {
 		t.Error("standard mode renders the coordinate box")
+	}
+}
+
+func TestTextScaleValue(t *testing.T) {
+	for _, tc := range []struct {
+		in   int
+		want string
+	}{
+		{0, ""},
+		{-5, ""},
+		{100, ""},
+		{50, "0.5"},
+		{80, "0.8"},
+		{125, "1.25"},
+		{150, "1.5"},
+		{200, "2"},
+		{10, "0.5"},
+		{500, "2"},
+	} {
+		if got := textScaleValue(tc.in); got != tc.want {
+			t.Errorf("textScaleValue(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestTextScaleVars(t *testing.T) {
+	// untouched sizes add nothing to the page style
+	if got := textScaleVars(models.Settings{}); got != "" {
+		t.Errorf("zero settings vars = %q, want empty", got)
+	}
+	settings := fullSettings()
+	settings.HeroKickerSize = 150
+	settings.HeroDateSize = 80
+	if got := textScaleVars(settings); got != "--hero-kicker-scale:1.5;--hero-date-scale:0.8;" {
+		t.Errorf("vars = %q", got)
+	}
+}
+
+func TestRenderHomeTextToggles(t *testing.T) {
+	settings, content, items, claimed := homeFixtures()
+	settings.GiftsMode = "coordinate"
+
+	// defaults: every text renders and the sections keep their effects
+	out := render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("it"), "it", OGMeta{}))
+	for _, want := range []string{
+		"Annunciamo il nostro matrimonio", "Davide", "Agnese",
+		"17 luglio 2027", "15:30",
+		`<h2 class="section-title">Regalo</h2>`, "Nessuna idea? Ci pensiamo noi.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("default home missing %q", want)
+		}
+	}
+	if strings.Contains(out, "vp-section-no-effects") {
+		t.Error("default home carries the no-effects class")
+	}
+
+	// hidden texts disappear, sizes ride on the page style, effects off
+	// marks the landing and the gift section
+	settings.HeroKickerHidden = true
+	settings.HeroNamesHidden = true
+	settings.HeroDateHidden = true
+	settings.HeroTimeHidden = true
+	settings.GiftTitleHidden = true
+	settings.GiftSubtitleHidden = true
+	settings.HeroKickerSize = 150
+	settings.HeroNamesSize = 80
+	settings.LandingEffectsOff = true
+	settings.RegistryEffectsOff = true
+	out = render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("it"), "it", OGMeta{}))
+	for _, absent := range []string{
+		`<p class="hero-kicker">`, "17 luglio 2027",
+		"hero-datetime", "hero-datetime-time",
+		`<h2 class="section-title">Regalo</h2>`, "Nessuna idea? Ci pensiamo noi.",
+	} {
+		if strings.Contains(out, absent) {
+			t.Errorf("hidden home renders %q", absent)
+		}
+	}
+	if strings.Contains(out, "<h1>") {
+		t.Error("hidden names still render the landing heading")
+	}
+	for _, want := range []string{"--hero-kicker-scale:1.5;", "--hero-names-scale:0.8;"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("sized home missing %q", want)
+		}
+	}
+	if got := strings.Count(out, "vp-section-no-effects"); got != 2 {
+		t.Errorf("no-effects class appears %d times, want once per toggled section", got)
 	}
 }
 
