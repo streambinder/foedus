@@ -238,6 +238,16 @@ html:has(.vp-section) body {
   z-index: 0;
 }
 
+/* a section with its effects switched off in the dashboard loses the
+   grain texture, and the landing loses the dimming wash over its photo. */
+.vp-section-no-effects::after {
+  display: none;
+}
+
+.vp-section-no-effects .vp-hero-background-wash {
+  display: none;
+}
+
 .vp-section > * {
   position: relative;
   z-index: 1;
@@ -873,7 +883,7 @@ body:has(.hero) {
   text-transform: uppercase;
   letter-spacing: 0.35em;
   color: var(--sage-dark);
-  font-size: var(--fs-sm);
+  font-size: calc(var(--fs-sm) * var(--hero-kicker-scale, 1));
   font-family: Inter, sans-serif;
   font-weight: 400;
   margin: 0;
@@ -890,12 +900,33 @@ body:has(.hero) {
 }
 
 .hero h1 {
-  font-size: var(--fs-hero);
+  font-size: calc(var(--fs-hero) * var(--hero-names-scale, 1));
   font-weight: 400;
   margin-bottom: var(--sp-4);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+/* text sizes from the dashboard: each built-in text scales from its
+   default size by the matching custom property, set on <html> by the
+   template. The scale defaults to 1 when the setting is untouched. */
+.hero-datetime-date {
+  font-size: calc(var(--fs-base) * var(--hero-date-scale, 1));
+}
+
+.hero-datetime-time {
+  font-size: calc(var(--fs-base) * var(--hero-time-scale, 1));
+}
+
+.vp-registry .section-title {
+  font-size: calc(
+    clamp(var(--fs-xl), 3vw, var(--fs-2xl)) * var(--gift-title-scale, 1)
+  );
+}
+
+.vp-registry .section-subtitle {
+  font-size: calc(var(--fs-sm) * var(--gift-subtitle-scale, 1));
 }
 
 .invitation-page > .hero > h1 {
@@ -2024,6 +2055,40 @@ dialog.modal-overlay:not([open]) .modal-box {
   }
 }
 
+/* gift coordinate flip: the tile turns on its vertical axis to reveal
+   the bank coordinates on its back face. Both faces share one grid
+   cell, so the tile is as tall as the taller face and never jumps. */
+.gift-flip {
+  perspective: 1200px;
+}
+
+.gift-flip-inner {
+  display: grid;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+
+.gift-flip.is-flipped .gift-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.gift-flip-face {
+  grid-area: 1 / 1;
+  justify-self: center;
+  backface-visibility: hidden;
+}
+
+.gift-flip-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-flip-inner {
+    transition: none;
+  }
+}
+
 .modal-actions {
   display: flex;
   gap: var(--sp-2);
@@ -2703,6 +2768,17 @@ body.invitation-opening {
   padding: 0;
   background: none;
   overflow: visible;
+}
+
+/* with the letter effects switched off in the dashboard, the envelope
+   overlay loses its dark staged background and the invitation page
+   loses its grain texture. The envelope artwork itself is untouched. */
+#envelope-overlay.letter-effects-off:not(.is-complete) {
+  background: var(--invitation-page-bg, var(--white));
+}
+
+.invitation-page:has(> #envelope-overlay.letter-effects-off) {
+  background: var(--invitation-page-bg, var(--white));
 }
 
 #envelope-overlay.is-complete .envelope {
