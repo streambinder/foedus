@@ -185,6 +185,105 @@ func TestSaveSettingsGiftsMode(t *testing.T) {
 	})
 }
 
+func TestSaveSettingsTextDisplay(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	form := baseSettingsForm()
+	form.Set("hero_kicker_show", "0")
+	form.Set("hero_kicker_size", "150")
+	form.Set("hero_names_size", "80")
+	form.Set("hero_time_show", "0")
+	form.Set("gift_title_show", "0")
+	form.Set("gift_subtitle_size", "130")
+	form.Set("landing_effects", "off")
+	form.Set("letter_effects", "off")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !saved.HeroKickerHidden || saved.HeroKickerSize != 150 {
+		t.Errorf("kicker = hidden %v size %d, want hidden 150", saved.HeroKickerHidden, saved.HeroKickerSize)
+	}
+	if saved.HeroNamesHidden || saved.HeroNamesSize != 80 {
+		t.Errorf("names = hidden %v size %d, want shown 80", saved.HeroNamesHidden, saved.HeroNamesSize)
+	}
+	if saved.HeroDateHidden || saved.HeroDateSize != 100 {
+		t.Errorf("date = hidden %v size %d, want shown 100", saved.HeroDateHidden, saved.HeroDateSize)
+	}
+	if !saved.HeroTimeHidden {
+		t.Errorf("time hidden = %v, want true", saved.HeroTimeHidden)
+	}
+	if !saved.GiftTitleHidden || saved.GiftSubtitleHidden || saved.GiftSubtitleSize != 130 {
+		t.Errorf("gift title hidden %v subtitle hidden %v size %d, want true/false/130",
+			saved.GiftTitleHidden, saved.GiftSubtitleHidden, saved.GiftSubtitleSize)
+	}
+	if !saved.LandingEffectsOff || saved.RegistryEffectsOff || !saved.LetterEffectsOff {
+		t.Errorf("effects off landing %v registry %v letter %v, want true/false/true",
+			saved.LandingEffectsOff, saved.RegistryEffectsOff, saved.LetterEffectsOff)
+	}
+}
+
+func TestSaveSettingsTextDisplayRejections(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(form url.Values)
+	}{
+		{"invalid visibility", func(f url.Values) { f.Set("hero_kicker_show", "maybe") }},
+		{"invalid size", func(f url.Values) { f.Set("hero_kicker_size", "big") }},
+		{"invalid effects", func(f url.Values) { f.Set("landing_effects", "dim") }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			setupDB(t)
+			configureSettings(t, nil)
+			app := newTestApp()
+			defer app.Shutdown()
+			form := baseSettingsForm()
+			tc.mutate(form)
+			status, _, _ := postForm(t, app, "/dashboard/settings", form)
+			if status != 400 {
+				t.Errorf("status %d, want 400", status)
+			}
+			saved, err := database.GetSettings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if saved.GroomName != "Davide" {
+				t.Errorf("settings changed after rejection: %+v", saved)
+			}
+		})
+	}
+}
+
+func TestSaveSettingsTextSizeClamps(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	form := baseSettingsForm()
+	form.Set("hero_kicker_size", "500")
+	form.Set("hero_names_size", "10")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HeroKickerSize != 200 || saved.HeroNamesSize != 50 {
+		t.Errorf("sizes = %d/%d, want clamped 200/50", saved.HeroKickerSize, saved.HeroNamesSize)
+	}
+}
+
 func TestGuestsFragment(t *testing.T) {
 	setupDB(t)
 	configureSettings(t, nil)
