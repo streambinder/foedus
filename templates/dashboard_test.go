@@ -1,8 +1,10 @@
 package templates
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/streambinder/foedus/internal/i18n"
 	"github.com/streambinder/foedus/internal/models"
 )
 
@@ -33,5 +35,56 @@ func TestGiftInvitationGuestFirstNames(t *testing.T) {
 	unknown := 99
 	if got := giftInvitationGuestFirstNames(invitations, &unknown); got != "" {
 		t.Fatalf("expected empty for unknown invitation id, got %q", got)
+	}
+}
+
+func TestTextSizeInputValue(t *testing.T) {
+	if got := textSizeInputValue(0); got != "100" {
+		t.Errorf("zero size input = %q, want 100", got)
+	}
+	if got := textSizeInputValue(150); got != "150" {
+		t.Errorf("150 size input = %q, want 150", got)
+	}
+	if got := textSizeInputValue(500); got != "200" {
+		t.Errorf("500 size input = %q, want clamped 200", got)
+	}
+}
+
+func TestRenderSettingsTextPanel(t *testing.T) {
+	settings := fullSettings()
+	content := SettingsContent{HomepageLabels: map[string]map[string]string{}}
+
+	// defaults: the panel lists every text and effect control, all at
+	// Show/On and 100%
+	out := render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
+	for _, want := range []string{
+		`id="settings-section-text-heading"`, `id="settings-section-text-panel"`,
+		`data-dashboard-key="settings-section-text"`, "Section Text &amp; Effects",
+		`name="hero_kicker_show"`, `name="hero_kicker_size"`,
+		`name="hero_names_show"`, `name="hero_names_size"`,
+		`name="hero_date_show"`, `name="hero_date_size"`,
+		`name="hero_time_show"`, `name="hero_time_size"`,
+		`name="gift_title_show"`, `name="gift_title_size"`,
+		`name="gift_subtitle_show"`, `name="gift_subtitle_size"`,
+		`name="landing_effects"`, `name="registry_effects"`, `name="letter_effects"`,
+		`value="100"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("settings text panel missing %q", want)
+		}
+	}
+	// the panel sits right after the landing backgrounds accordion
+	if backgrounds := strings.Index(out, "settings-homepage-backgrounds-panel"); backgrounds < 0 ||
+		strings.Index(out, "settings-section-text-panel") < backgrounds {
+		t.Error("settings text panel does not follow the landing backgrounds accordion")
+	}
+
+	// a hidden text and a switched-off effect render as selected
+	settings.HeroKickerHidden = true
+	settings.HeroKickerSize = 150
+	settings.LandingEffectsOff = true
+	out = render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
+	if !strings.Contains(out, `name="hero_kicker_size"`) || !strings.Contains(out, `value="150"`) {
+		t.Error("settings text panel misses the stored kicker size")
 	}
 }

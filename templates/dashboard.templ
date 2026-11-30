@@ -243,6 +243,13 @@ func boolAttr(name string, on bool) templ.Attributes {
 	return templ.Attributes{name: name}
 }
 
+// textSizeInputValue renders a text size percent for the number input: the
+// stored value, or the 100% default for rows written before the column
+// existed or holding an out-of-range value.
+func textSizeInputValue(pct int) string {
+	return strconv.Itoa(models.ClampTextSize(pct))
+}
+
 // find invitation code for a guest by their invitation_id
 func guestInvitationCode(invitations []models.Invitation, invitationID *int) string {
 	if invitationID == nil {
@@ -1082,6 +1089,84 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 									reindexHeroBackgrounds();
 								})();
 							</script>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="accordion dashboard-accordion text-display-accordion">
+				<div class="accordion-item settings-section">
+					<h2 class="accordion-header" id="settings-section-text-heading">
+						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-section-text-panel" aria-expanded="false" aria-controls="settings-section-text-panel">
+							<span class="settings-section-title">Section Text &amp; Effects</span>
+							<span class="settings-section-description">Show or hide the built-in texts of the landing and gift sections and change their size, and switch off the texture and dimming of each section and of the invitation letter.</span>
+						</button>
+					</h2>
+					<div id="settings-section-text-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-section-text" aria-labelledby="settings-section-text-heading">
+						<div class="accordion-body settings-section-body">
+							<p class="muted">Sizes are a percent of the default text size. The date hides the day and the time hides the hour separately, so the hour can be removed from the landing section while the date stays.</p>
+							<label>Landing label</label>
+							<div class="grid">
+								<select name="hero_kicker_show" aria-label="Show the landing label">
+									<option value="1" selected?={ !settings.HeroKickerHidden }>Show</option>
+									<option value="0" selected?={ settings.HeroKickerHidden }>Hide</option>
+								</select>
+								<input type="number" name="hero_kicker_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroKickerSize) } aria-label="Landing label size in percent"/>
+							</div>
+							<label>Couple names</label>
+							<div class="grid">
+								<select name="hero_names_show" aria-label="Show the couple names">
+									<option value="1" selected?={ !settings.HeroNamesHidden }>Show</option>
+									<option value="0" selected?={ settings.HeroNamesHidden }>Hide</option>
+								</select>
+								<input type="number" name="hero_names_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroNamesSize) } aria-label="Couple names size in percent"/>
+							</div>
+							<label>Date</label>
+							<div class="grid">
+								<select name="hero_date_show" aria-label="Show the date">
+									<option value="1" selected?={ !settings.HeroDateHidden }>Show</option>
+									<option value="0" selected?={ settings.HeroDateHidden }>Hide</option>
+								</select>
+								<input type="number" name="hero_date_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroDateSize) } aria-label="Date size in percent"/>
+							</div>
+							<label>Time</label>
+							<div class="grid">
+								<select name="hero_time_show" aria-label="Show the time">
+									<option value="1" selected?={ !settings.HeroTimeHidden }>Show</option>
+									<option value="0" selected?={ settings.HeroTimeHidden }>Hide</option>
+								</select>
+								<input type="number" name="hero_time_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.HeroTimeSize) } aria-label="Time size in percent"/>
+							</div>
+							<label>Gift title</label>
+							<div class="grid">
+								<select name="gift_title_show" aria-label="Show the gift title">
+									<option value="1" selected?={ !settings.GiftTitleHidden }>Show</option>
+									<option value="0" selected?={ settings.GiftTitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="gift_title_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.GiftTitleSize) } aria-label="Gift title size in percent"/>
+							</div>
+							<label>Gift subtitle</label>
+							<div class="grid">
+								<select name="gift_subtitle_show" aria-label="Show the gift subtitle">
+									<option value="1" selected?={ !settings.GiftSubtitleHidden }>Show</option>
+									<option value="0" selected?={ settings.GiftSubtitleHidden }>Hide</option>
+								</select>
+								<input type="number" name="gift_subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(settings.GiftSubtitleSize) } aria-label="Gift subtitle size in percent"/>
+							</div>
+							<label>Landing texture and dimming</label>
+							<select name="landing_effects" id="landing-effects">
+								<option value="on" selected?={ !settings.LandingEffectsOff }>On</option>
+								<option value="off" selected?={ settings.LandingEffectsOff }>Off</option>
+							</select>
+							<label>Gift section texture and dimming</label>
+							<select name="registry_effects" id="registry-effects">
+								<option value="on" selected?={ !settings.RegistryEffectsOff }>On</option>
+								<option value="off" selected?={ settings.RegistryEffectsOff }>Off</option>
+							</select>
+							<label>Invitation letter texture and dimming</label>
+							<select name="letter_effects" id="letter-effects">
+								<option value="on" selected?={ !settings.LetterEffectsOff }>On</option>
+								<option value="off" selected?={ settings.LetterEffectsOff }>Off</option>
+							</select>
 						</div>
 					</div>
 				</div>
