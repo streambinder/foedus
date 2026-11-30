@@ -463,6 +463,12 @@ func TestInvitationDatastar(t *testing.T) {
 	if !strings.Contains(body, "datastar-patch-elements") || !strings.Contains(body, `id="rsvp-card"`) || !strings.Contains(body, `id="rsvp-locked"`) {
 		t.Errorf("datastar rsvp patch misses the answered card:\n%s", body)
 	}
+	// the same response redirects the browser to the homepage with the
+	// invite id, as the plain form submit already does: without it the
+	// guest is left on the answered card instead of the homepage
+	if !strings.Contains(body, "datastar-execute-script") || !strings.Contains(body, `window.location.href = "/?invite=`+code+`&submitted=1"`) {
+		t.Errorf("datastar rsvp misses the homepage redirect:\n%s", body)
+	}
 	updated, err := database.GetGuest(guest.ID)
 	if err != nil {
 		t.Fatal(err)

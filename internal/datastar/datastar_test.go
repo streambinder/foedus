@@ -95,6 +95,56 @@ type searchSignals struct {
 	Page int    `json:"page"`
 }
 
+func TestExecuteScriptEvent(t *testing.T) {
+	got := ExecuteScriptEvent("window.location.href = \"/?invite=X\";")
+	want := "event: datastar-execute-script\ndata: script window.location.href = \"/?invite=X\";\n\n"
+	if got != want {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+}
+
+func TestRedirectEvent(t *testing.T) {
+	got, err := RedirectEvent("/?invite=CODE1&submitted=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "event: datastar-execute-script\ndata: script window.location.href = \"/?invite=CODE1&submitted=1\";\n\n"
+	if got != want {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+
+	// a URL carrying quotes stays inside the string literal
+	got, err = RedirectEvent("/?invite=A\"B&x=<y>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, `A"B`) {
+		t.Errorf("redirect leaks a raw quote into the script: %q", got)
+	}
+	if !strings.Contains(got, `A\"B`) {
+		t.Errorf("redirect does not escape the quote in the URL: %q", got)
+	}
+}
+
+func TestRedirect(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error {
+		return Redirect(c, "/?invite=CODE1&submitted=1")
+	})
+
+	code, contentType, body := doRequest(t, app, "GET", "/", "")
+	if code != 200 {
+		t.Fatalf("status = %d", code)
+	}
+	if contentType != "text/event-stream" {
+		t.Fatalf("Content-Type = %q", contentType)
+	}
+	want := "event: datastar-execute-script\ndata: script window.location.href = \"/?invite=CODE1&submitted=1\";\n\n"
+	if body != want {
+		t.Fatalf("body = %q, want %q", body, want)
+	}
+}
+
 func TestReadSignalsFromQuery(t *testing.T) {
 	app := fiber.New()
 	var got searchSignals

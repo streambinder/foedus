@@ -93,6 +93,37 @@ func PatchSignals(c *fiber.Ctx, signals any) error {
 	return SendEvents(c, event)
 }
 
+// ExecuteScriptEvent builds a datastar-execute-script SSE event. The client
+// runs the script after the events before it, so a patch sent first has
+// already landed when the script runs. The script must be a single line:
+// SSE data lines cannot span lines.
+func ExecuteScriptEvent(script string) string {
+	return "event: datastar-execute-script\ndata: script " + script + "\n\n"
+}
+
+// RedirectEvent builds a datastar-execute-script SSE event that navigates
+// the browser to url. The URL is JSON-encoded into the script so a value
+// containing quotes can never break out of the string literal; HTML
+// escaping stays off so the URL keeps its readable form in the stream.
+func RedirectEvent(url string) (string, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(url); err != nil {
+		return "", err
+	}
+	return ExecuteScriptEvent("window.location.href = " + strings.TrimSuffix(buf.String(), "\n") + ";"), nil
+}
+
+// Redirect sends a datastar-execute-script SSE event navigating to url.
+func Redirect(c *fiber.Ctx, url string) error {
+	event, err := RedirectEvent(url)
+	if err != nil {
+		return err
+	}
+	return SendEvents(c, event)
+}
+
 // ReadSignals decodes the signals a Datastar action sent into out. GET
 // requests carry them in the "datastar" query parameter, other methods in
 // the request body. A request without signals leaves out untouched.
