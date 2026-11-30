@@ -12,7 +12,11 @@ const settingsColumns = `groom_name, bride_name,
 	reception_datetime, reception_address, reception_location, reception_city, reception_lat, reception_lng, reception_media_id,
 	bank_account_iban, bank_account_holder, spotify_playlist, share_preview_media_id,
 	envelope_color, page_bg_color, home_bg_color, stamp_media_id, flora_bl_media_id, flora_tr_media_id,
-	hero_text_anchor, gifts_mode`
+	hero_text_anchor, gifts_mode,
+	hero_kicker_hidden, hero_kicker_size, hero_names_hidden, hero_names_size,
+	hero_date_hidden, hero_date_size, hero_time_hidden, hero_time_size,
+	gift_title_hidden, gift_title_size, gift_subtitle_hidden, gift_subtitle_size,
+	landing_effects_off, registry_effects_off, letter_effects_off`
 
 // seedSettings materialises the single settings row. Every read assumes it
 // exists, so this runs on every boot rather than only on a fresh database.
@@ -38,6 +42,13 @@ func GetSettings() (models.Settings, error) {
 		&settings.EnvelopeColor, &settings.PageBgColor, &settings.HomeBgColor,
 		&stampMediaID, &floraBlMediaID, &floraTrMediaID,
 		&settings.HeroTextAnchor, &settings.GiftsMode,
+		&settings.HeroKickerHidden, &settings.HeroKickerSize,
+		&settings.HeroNamesHidden, &settings.HeroNamesSize,
+		&settings.HeroDateHidden, &settings.HeroDateSize,
+		&settings.HeroTimeHidden, &settings.HeroTimeSize,
+		&settings.GiftTitleHidden, &settings.GiftTitleSize,
+		&settings.GiftSubtitleHidden, &settings.GiftSubtitleSize,
+		&settings.LandingEffectsOff, &settings.RegistryEffectsOff, &settings.LetterEffectsOff,
 	)
 	if err != nil {
 		return models.Settings{}, err
@@ -62,7 +73,14 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 			bank_account_iban = ?, bank_account_holder = ?, spotify_playlist = ?, share_preview_media_id = ?,
 			envelope_color = ?, page_bg_color = ?, home_bg_color = ?,
 			stamp_media_id = ?, flora_bl_media_id = ?, flora_tr_media_id = ?,
-			hero_text_anchor = ?, gifts_mode = ?
+			hero_text_anchor = ?, gifts_mode = ?,
+			hero_kicker_hidden = ?, hero_kicker_size = ?,
+			hero_names_hidden = ?, hero_names_size = ?,
+			hero_date_hidden = ?, hero_date_size = ?,
+			hero_time_hidden = ?, hero_time_size = ?,
+			gift_title_hidden = ?, gift_title_size = ?,
+			gift_subtitle_hidden = ?, gift_subtitle_size = ?,
+			landing_effects_off = ?, registry_effects_off = ?, letter_effects_off = ?
 		WHERE id = 1`,
 		settings.GroomName, settings.BrideName,
 		settings.CeremonyDatetime, settings.CeremonyAddress, settings.CeremonyLocation, settings.CeremonyCity,
@@ -75,6 +93,13 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 		nullableID(settings.StampMediaID),
 		nullableID(settings.FloraBlMediaID), nullableID(settings.FloraTrMediaID),
 		settings.HeroTextAnchor, settings.GiftsMode,
+		settings.HeroKickerHidden, settings.HeroKickerSize,
+		settings.HeroNamesHidden, settings.HeroNamesSize,
+		settings.HeroDateHidden, settings.HeroDateSize,
+		settings.HeroTimeHidden, settings.HeroTimeSize,
+		settings.GiftTitleHidden, settings.GiftTitleSize,
+		settings.GiftSubtitleHidden, settings.GiftSubtitleSize,
+		settings.LandingEffectsOff, settings.RegistryEffectsOff, settings.LetterEffectsOff,
 	)
 	return err
 }

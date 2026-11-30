@@ -105,6 +105,29 @@ type Settings struct {
 	// read from an older row falls back the same way at render time.
 	HeroTextAnchor string
 	GiftsMode      string
+	// Per-element text display of the built-in landing and gift sections.
+	// Hidden flags default to false (shown) and sizes to 100 (%): the zero
+	// value of Settings renders exactly like the site before these fields
+	// existed. Sizes outside 50-200 are clamped at render time.
+	HeroKickerHidden   bool
+	HeroKickerSize     int
+	HeroNamesHidden    bool
+	HeroNamesSize      int
+	HeroDateHidden     bool
+	HeroDateSize       int
+	HeroTimeHidden     bool
+	HeroTimeSize       int
+	GiftTitleHidden    bool
+	GiftTitleSize      int
+	GiftSubtitleHidden bool
+	GiftSubtitleSize   int
+	// Texture and dimming switches, one per surface: the landing and gift
+	// sections of the homepage, and the whole invitation page. Off means
+	// the grain texture and the background dimming wash are not rendered.
+	// False (on) is the default and the zero value.
+	LandingEffectsOff  bool
+	RegistryEffectsOff bool
+	LetterEffectsOff   bool
 }
 
 func (s Settings) IsConfigured() bool {
