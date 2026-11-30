@@ -241,15 +241,24 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 	// the seeded row shows every text at its default size with the
 	// effects on: the zero-value rendering before these columns existed.
 	if got.HeroKickerHidden || got.HeroNamesHidden || got.HeroDateHidden || got.HeroTimeHidden ||
-		got.GiftTitleHidden || got.GiftSubtitleHidden {
+		got.GiftTitleHidden || got.GiftSubtitleHidden ||
+		got.VenuesTitleHidden || got.VenuesSubtitleHidden ||
+		got.SoundtrackTitleHidden || got.SoundtrackSubtitleHidden ||
+		got.PlacesTitleHidden || got.PlacesSubtitleHidden ||
+		got.HoneymoonTitleHidden || got.HoneymoonSubtitleHidden {
 		t.Errorf("seeded hidden flags = %+v, want all shown", got)
 	}
 	if got.HeroKickerSize != models.DefaultTextSize || got.HeroNamesSize != models.DefaultTextSize ||
 		got.HeroDateSize != models.DefaultTextSize || got.HeroTimeSize != models.DefaultTextSize ||
-		got.GiftTitleSize != models.DefaultTextSize || got.GiftSubtitleSize != models.DefaultTextSize {
+		got.GiftTitleSize != models.DefaultTextSize || got.GiftSubtitleSize != models.DefaultTextSize ||
+		got.VenuesTitleSize != models.DefaultTextSize || got.VenuesSubtitleSize != models.DefaultTextSize ||
+		got.SoundtrackTitleSize != models.DefaultTextSize || got.SoundtrackSubtitleSize != models.DefaultTextSize ||
+		got.PlacesTitleSize != models.DefaultTextSize || got.PlacesSubtitleSize != models.DefaultTextSize ||
+		got.HoneymoonTitleSize != models.DefaultTextSize || got.HoneymoonSubtitleSize != models.DefaultTextSize {
 		t.Errorf("seeded sizes = %+v, want all %d", got, models.DefaultTextSize)
 	}
-	if got.LandingEffectsOff || got.RegistryEffectsOff || got.LetterEffectsOff {
+	if got.LandingEffectsOff || got.RegistryEffectsOff || got.LetterEffectsOff ||
+		got.VenuesEffectsOff || got.SoundtrackEffectsOff || got.PlacesEffectsOff || got.HoneymoonEffectsOff {
 		t.Errorf("seeded effects-off flags = %+v, want all on", got)
 	}
 
@@ -259,7 +268,13 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 		HeroNamesSize: 80, HeroDateSize: models.DefaultTextSize,
 		HeroTimeHidden:  true,
 		GiftTitleHidden: true, GiftSubtitleSize: 130,
+		VenuesTitleHidden: true, VenuesSubtitleSize: 130,
+		SoundtrackTitleSize: 80, SoundtrackSubtitleHidden: true,
+		PlacesTitleHidden: true, PlacesSubtitleSize: 150,
+		HoneymoonTitleSize: 120, HoneymoonSubtitleHidden: true,
 		LandingEffectsOff: true, LetterEffectsOff: true,
+		VenuesEffectsOff: true, SoundtrackEffectsOff: true,
+		PlacesEffectsOff: true, HoneymoonEffectsOff: true,
 	}
 	if err := UpdateSettings(DB, want); err != nil {
 		t.Fatal(err)
@@ -271,7 +286,12 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 	if !got.HeroKickerHidden || got.HeroKickerSize != 150 || got.HeroNamesHidden || got.HeroNamesSize != 80 ||
 		got.HeroDateHidden || got.HeroDateSize != models.DefaultTextSize || !got.HeroTimeHidden ||
 		!got.GiftTitleHidden || got.GiftSubtitleHidden || got.GiftSubtitleSize != 130 ||
-		!got.LandingEffectsOff || got.RegistryEffectsOff || !got.LetterEffectsOff {
+		!got.VenuesTitleHidden || got.VenuesSubtitleHidden || got.VenuesSubtitleSize != 130 ||
+		got.SoundtrackTitleHidden || got.SoundtrackTitleSize != 80 || !got.SoundtrackSubtitleHidden ||
+		!got.PlacesTitleHidden || got.PlacesSubtitleHidden || got.PlacesSubtitleSize != 150 ||
+		got.HoneymoonTitleHidden || got.HoneymoonTitleSize != 120 || !got.HoneymoonSubtitleHidden ||
+		!got.LandingEffectsOff || got.RegistryEffectsOff || !got.LetterEffectsOff ||
+		!got.VenuesEffectsOff || !got.SoundtrackEffectsOff || !got.PlacesEffectsOff || !got.HoneymoonEffectsOff {
 		t.Errorf("text display round-tripped as %+v, want %+v", got, want)
 	}
 }

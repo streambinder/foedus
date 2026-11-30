@@ -812,7 +812,10 @@ func TestCustomSectionsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := ReplaceCustomSections(DB, []models.CustomSection{
-		{Position: 2, HeaderIt: "Luna di miele", HeaderEn: "Honeymoon", BodyIt: "Il viaggio", DesktopMediaID: 0, MobileMediaID: 0, BodyMediaID: bodyMediaID},
+		{
+			Position: 2, HeaderIt: "Luna di miele", HeaderEn: "Honeymoon", BodyIt: "Il viaggio", DesktopMediaID: 0, MobileMediaID: 0, BodyMediaID: bodyMediaID,
+			TitleHidden: true, TitleSize: 150, SubtitleSize: 80, EffectsOff: true,
+		},
 		{Position: 5, HeaderIt: "Foto", HeaderEn: "Photos", SubtitleIt: "I ricordi", BodyEn: "Memories"},
 	}); err != nil {
 		t.Fatal(err)
@@ -832,6 +835,15 @@ func TestCustomSectionsRoundTrip(t *testing.T) {
 	}
 	if got[1].SubtitleIt != "I ricordi" || got[1].BodyEn != "Memories" || got[1].DesktopMediaID != 0 {
 		t.Errorf("custom section per-language fields = %+v", got)
+	}
+	// display settings ride the section row: shown at 100% with the
+	// effects on unless overridden, and a deleted section takes its
+	// display settings with it.
+	if !got[0].TitleHidden || got[0].TitleSize != 150 || got[0].SubtitleHidden || got[0].SubtitleSize != 80 || !got[0].EffectsOff {
+		t.Errorf("custom section display = %+v, want hidden 150 shown 80 off", got[0])
+	}
+	if got[1].TitleHidden || got[1].TitleSize != 0 || got[1].SubtitleHidden || got[1].SubtitleSize != 0 || got[1].EffectsOff {
+		t.Errorf("untouched custom section display = %+v, want the zero-value defaults", got[1])
 	}
 
 	if err := ReplaceCustomSections(DB, nil); err != nil {

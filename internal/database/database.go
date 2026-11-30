@@ -218,9 +218,29 @@ func migrate() {
 			gift_title_size        INTEGER NOT NULL DEFAULT 100,
 			gift_subtitle_hidden   INTEGER NOT NULL DEFAULT 0,
 			gift_subtitle_size     INTEGER NOT NULL DEFAULT 100,
+			venues_title_hidden    INTEGER NOT NULL DEFAULT 0,
+			venues_title_size      INTEGER NOT NULL DEFAULT 100,
+			venues_subtitle_hidden INTEGER NOT NULL DEFAULT 0,
+			venues_subtitle_size   INTEGER NOT NULL DEFAULT 100,
+			soundtrack_title_hidden    INTEGER NOT NULL DEFAULT 0,
+			soundtrack_title_size      INTEGER NOT NULL DEFAULT 100,
+			soundtrack_subtitle_hidden INTEGER NOT NULL DEFAULT 0,
+			soundtrack_subtitle_size   INTEGER NOT NULL DEFAULT 100,
+			places_title_hidden    INTEGER NOT NULL DEFAULT 0,
+			places_title_size      INTEGER NOT NULL DEFAULT 100,
+			places_subtitle_hidden INTEGER NOT NULL DEFAULT 0,
+			places_subtitle_size   INTEGER NOT NULL DEFAULT 100,
+			honeymoon_title_hidden    INTEGER NOT NULL DEFAULT 0,
+			honeymoon_title_size      INTEGER NOT NULL DEFAULT 100,
+			honeymoon_subtitle_hidden INTEGER NOT NULL DEFAULT 0,
+			honeymoon_subtitle_size   INTEGER NOT NULL DEFAULT 100,
 			landing_effects_off    INTEGER NOT NULL DEFAULT 0,
 			registry_effects_off   INTEGER NOT NULL DEFAULT 0,
-			letter_effects_off     INTEGER NOT NULL DEFAULT 0
+			letter_effects_off     INTEGER NOT NULL DEFAULT 0,
+			venues_effects_off     INTEGER NOT NULL DEFAULT 0,
+			soundtrack_effects_off INTEGER NOT NULL DEFAULT 0,
+			places_effects_off     INTEGER NOT NULL DEFAULT 0,
+			honeymoon_effects_off  INTEGER NOT NULL DEFAULT 0
 		) STRICT`,
 		`CREATE TABLE IF NOT EXISTS registry_items (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -307,7 +327,10 @@ func migrate() {
 		// custom sections are admin-defined homepage sections: a background
 		// image pair (or none), per-language texts, and a position counted
 		// across all homepage sections. sort_order is the dashboard form
-		// order and breaks ties between sections at the same position.
+		// order and breaks ties between sections at the same position. The
+		// display columns hold the per-section title/subtitle visibility
+		// and size and the effects switch, with the same defaults as the
+		// built-in sections: shown at 100% with the effects on.
 		`CREATE TABLE IF NOT EXISTS custom_sections (
 			id               INTEGER PRIMARY KEY AUTOINCREMENT,
 			position         INTEGER NOT NULL DEFAULT 0,
@@ -321,6 +344,11 @@ func migrate() {
 			mobile_media_id  INTEGER REFERENCES media(id),
 			body_media_id    INTEGER REFERENCES media(id),
 			sort_order       INTEGER NOT NULL DEFAULT 0,
+			title_hidden     INTEGER NOT NULL DEFAULT 0,
+			title_size       INTEGER NOT NULL DEFAULT 100,
+			subtitle_hidden  INTEGER NOT NULL DEFAULT 0,
+			subtitle_size    INTEGER NOT NULL DEFAULT 100,
+			effects_off      INTEGER NOT NULL DEFAULT 0,
 			created_at       INTEGER NOT NULL DEFAULT (unixepoch())
 		) STRICT`,
 		// only overridden labels are stored; a missing (lang, key) falls through
