@@ -205,7 +205,22 @@ func migrate() {
 			flora_bl_media_id      INTEGER REFERENCES media(id),
 			flora_tr_media_id      INTEGER REFERENCES media(id),
 			hero_text_anchor       TEXT NOT NULL DEFAULT 'bottom',
-			gifts_mode             TEXT NOT NULL DEFAULT 'standard'
+			gifts_mode             TEXT NOT NULL DEFAULT 'standard',
+			hero_kicker_hidden     INTEGER NOT NULL DEFAULT 0,
+			hero_kicker_size       INTEGER NOT NULL DEFAULT 100,
+			hero_names_hidden      INTEGER NOT NULL DEFAULT 0,
+			hero_names_size        INTEGER NOT NULL DEFAULT 100,
+			hero_date_hidden       INTEGER NOT NULL DEFAULT 0,
+			hero_date_size         INTEGER NOT NULL DEFAULT 100,
+			hero_time_hidden       INTEGER NOT NULL DEFAULT 0,
+			hero_time_size         INTEGER NOT NULL DEFAULT 100,
+			gift_title_hidden      INTEGER NOT NULL DEFAULT 0,
+			gift_title_size        INTEGER NOT NULL DEFAULT 100,
+			gift_subtitle_hidden   INTEGER NOT NULL DEFAULT 0,
+			gift_subtitle_size     INTEGER NOT NULL DEFAULT 100,
+			landing_effects_off    INTEGER NOT NULL DEFAULT 0,
+			registry_effects_off   INTEGER NOT NULL DEFAULT 0,
+			letter_effects_off     INTEGER NOT NULL DEFAULT 0
 		) STRICT`,
 		`CREATE TABLE IF NOT EXISTS registry_items (
 			id         INTEGER PRIMARY KEY AUTOINCREMENT,
