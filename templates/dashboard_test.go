@@ -50,109 +50,6 @@ func TestTextSizeInputValue(t *testing.T) {
 	}
 }
 
-func TestRenderSettingsTextPanel(t *testing.T) {
-	settings := fullSettings()
-	content := SettingsContent{HomepageLabels: map[string]map[string]string{}}
-
-	// defaults: the panel lists every text and effect control, all at
-	// Show/On and 100%
-	out := render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
-	for _, want := range []string{
-		`id="settings-section-text-heading"`, `id="settings-section-text-panel"`,
-		`data-dashboard-key="settings-section-text"`, "Section Text &amp; Effects",
-		`name="hero_kicker_show"`, `name="hero_kicker_size"`,
-		`name="hero_names_show"`, `name="hero_names_size"`,
-		`name="hero_date_show"`, `name="hero_date_size"`,
-		`name="hero_time_show"`, `name="hero_time_size"`,
-		`name="gift_title_show"`, `name="gift_title_size"`,
-		`name="gift_subtitle_show"`, `name="gift_subtitle_size"`,
-		`name="venues_title_show"`, `name="venues_title_size"`,
-		`name="venues_subtitle_show"`, `name="venues_subtitle_size"`,
-		`name="soundtrack_title_show"`, `name="soundtrack_title_size"`,
-		`name="soundtrack_subtitle_show"`, `name="soundtrack_subtitle_size"`,
-		`name="places_title_show"`, `name="places_title_size"`,
-		`name="places_subtitle_show"`, `name="places_subtitle_size"`,
-		`name="honeymoon_title_show"`, `name="honeymoon_title_size"`,
-		`name="honeymoon_subtitle_show"`, `name="honeymoon_subtitle_size"`,
-		`name="landing_effects"`, `name="registry_effects"`, `name="letter_effects"`,
-		`name="venues_effects"`, `name="soundtrack_effects"`,
-		`name="places_effects"`, `name="honeymoon_effects"`,
-		`value="100"`,
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("settings text panel missing %q", want)
-		}
-	}
-	// the panel sits right after the landing backgrounds accordion
-	if backgrounds := strings.Index(out, "settings-homepage-backgrounds-panel"); backgrounds < 0 ||
-		strings.Index(out, "settings-section-text-panel") < backgrounds {
-		t.Error("settings text panel does not follow the landing backgrounds accordion")
-	}
-
-	// a hidden text and a switched-off effect render as selected — every
-	// row of the panel at once, since the rows share two components
-	settings.HeroKickerHidden = true
-	settings.HeroKickerSize = 150
-	settings.HeroNamesHidden = true
-	settings.HeroDateHidden = true
-	settings.HeroTimeHidden = true
-	settings.GiftTitleHidden = true
-	settings.GiftSubtitleHidden = true
-	settings.VenuesTitleHidden = true
-	settings.VenuesTitleSize = 130
-	settings.VenuesSubtitleHidden = true
-	settings.SoundtrackTitleHidden = true
-	settings.SoundtrackSubtitleHidden = true
-	settings.PlacesTitleHidden = true
-	settings.PlacesSubtitleHidden = true
-	settings.HoneymoonTitleHidden = true
-	settings.HoneymoonSubtitleHidden = true
-	settings.LandingTextureOff = true
-	settings.LandingDimmingOff = true
-	settings.RegistryTextureOff = true
-	settings.RegistryDimmingOff = true
-	settings.VenuesTextureOff = true
-	settings.VenuesDimmingOff = true
-	settings.SoundtrackTextureOff = true
-	settings.SoundtrackDimmingOff = true
-	settings.PlacesTextureOff = true
-	settings.PlacesDimmingOff = true
-	settings.HoneymoonTextureOff = true
-	settings.HoneymoonDimmingOff = true
-	settings.LetterTextureOff = true
-	settings.LetterDimmingOff = true
-	out = render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
-	if !strings.Contains(out, `name="hero_kicker_size"`) || !strings.Contains(out, `value="150"`) {
-		t.Error("settings text panel misses the stored kicker size")
-	}
-	if !strings.Contains(out, `name="venues_title_size"`) || !strings.Contains(out, `value="130"`) {
-		t.Error("settings text panel misses the stored venues title size")
-	}
-	for _, field := range []string{
-		"hero_kicker_show", "hero_names_show", "hero_date_show", "hero_time_show",
-		"gift_title_show", "gift_subtitle_show",
-		"venues_title_show", "venues_subtitle_show",
-		"soundtrack_title_show", "soundtrack_subtitle_show",
-		"places_title_show", "places_subtitle_show",
-		"honeymoon_title_show", "honeymoon_subtitle_show",
-	} {
-		if !strings.Contains(out, `<option value="0" selected>`) || !strings.Contains(out, `name="`+field+`"`) {
-			t.Errorf("settings text panel misses the hidden selection for %s", field)
-		}
-	}
-	for _, field := range []string{
-		"landing_effects", "registry_effects", "venues_effects", "soundtrack_effects",
-		"places_effects", "honeymoon_effects", "letter_effects",
-	} {
-		if !strings.Contains(out, `name="`+field+`"`) {
-			t.Errorf("settings text panel misses the effects select %s", field)
-		}
-	}
-	if got := strings.Count(out, `<option value="off" selected>`); got != 7 {
-		t.Errorf("switched-off effects render %d times, want once per surface", got)
-	}
-}
-
 func TestLowerFirst(t *testing.T) {
 	for _, tc := range []struct {
 		in   string
@@ -169,39 +66,665 @@ func TestLowerFirst(t *testing.T) {
 	}
 }
 
-func TestRenderSettingsCustomSectionDisplay(t *testing.T) {
-	settings := fullSettings()
-	content := SettingsContent{
-		HomepageLabels: map[string]map[string]string{},
-		CustomSections: []models.CustomSection{
-			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleHidden: true, SubtitleSize: 80, TextureOff: true, DimmingOff: true},
-			{ID: 12, Position: 3, HeaderEn: "Plain", BodyEn: "Text"},
-		},
+// renderSettings renders the settings form in the given dashboard language.
+func renderSettings(t *testing.T, settings models.Settings, content SettingsContent, lang string) string {
+	t.Helper()
+	return render(t, SettingsResults(settings, content, "csrf", "nonce-value", i18n.NewT(lang), lang))
+}
+
+// sectionSlice returns the markup from the given marker to the next
+// accordion wrapper, for per-accordion assertions.
+func sectionSlice(out, marker string) string {
+	start := strings.Index(out, marker)
+	if start < 0 {
+		return ""
+	}
+	rest := out[start:]
+	if next := strings.Index(rest, `<div class="accordion `); next > 0 {
+		return rest[:next]
+	}
+	return rest
+}
+
+// inputTag returns the <input ...> tag carrying the given field name.
+// Templ renders void elements without a self-closing slash.
+func inputTag(out, name string) string {
+	idx := strings.Index(out, `name="`+name+`"`)
+	if idx < 0 {
+		return ""
+	}
+	start := strings.LastIndex(out[:idx], "<input")
+	if start < 0 {
+		return ""
+	}
+	end := strings.Index(out[idx:], ">")
+	if end < 0 {
+		return ""
+	}
+	return out[start : idx+end+1]
+}
+
+// inOrder reports whether every id occurs in out in the given order.
+func inOrder(t *testing.T, out string, ids []string) {
+	t.Helper()
+	prev := -1
+	for _, id := range ids {
+		idx := strings.Index(out, id)
+		if idx < 0 {
+			t.Errorf("missing %q", id)
+			continue
+		}
+		if idx < prev {
+			t.Errorf("%q is out of order", id)
+		}
+		prev = idx
+	}
+}
+
+func TestRenderSettingsGroups(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	out := renderSettings(t, settings, content, "en")
+
+	settingsIdx := strings.Index(out, `class="dashboard-group dashboard-settings"`)
+	appearanceIdx := strings.Index(out, `class="dashboard-group dashboard-appearance"`)
+	if settingsIdx < 0 || appearanceIdx < 0 || appearanceIdx < settingsIdx {
+		t.Fatalf("settings group %d and appearance group %d are not in order", settingsIdx, appearanceIdx)
+	}
+	if got := strings.Count(out, "<form"); got != 1 {
+		t.Errorf("settings render has %d forms, want 1", got)
+	}
+	if got := strings.Count(out, `type="submit"`); got != 1 {
+		t.Errorf("settings render has %d submit buttons, want 1", got)
+	}
+	if submitIdx := strings.Index(out, `type="submit"`); submitIdx < appearanceIdx {
+		t.Error("submit button renders before the appearance group")
+	}
+	// the content fields stay at the top of the settings group
+	if groom := strings.Index(out, `name="groom_name"`); groom < settingsIdx || groom > appearanceIdx {
+		t.Error("spouse fields are not inside the settings group")
+	}
+	// the old panels are gone
+	for _, gone := range []string{
+		"settings-section-text", "settings-homepage-labels", "settings-appearance",
+		"Section Text &amp; Effects", "Homepage Labels",
+	} {
+		if strings.Contains(out, gone) {
+			t.Errorf("settings render still contains %q", gone)
+		}
+	}
+}
+
+func TestRenderSettingsAccordionsOrder(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	out := renderSettings(t, settings, content, "en")
+
+	inOrder(t, out, []string{
+		`id="settings-custom-sections-heading"`,
+		`id="settings-honeymoon-heading"`,
+		`id="settings-places-heading"`,
+		`id="settings-parking-heading"`,
+		`id="settings-accommodations-heading"`,
+		`id="settings-playlists-heading"`,
+		`id="settings-chatbot-heading"`,
+	})
+	for _, title := range []string{
+		"Custom Sections", "Mappa Viaggio di Nozze", "Mappa Luoghi",
+		"Parking", "Alloggi", "Playlist Spotify", "Chatbot",
+	} {
+		if !strings.Contains(out, `<span class="settings-section-title">`+title+`</span>`) {
+			t.Errorf("settings accordion title %q is missing", title)
+		}
+	}
+}
+
+func TestRenderSettingsAccordionGates(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+
+	// no keys: the map accordions and the chatbot are gated, the
+	// playlist never is
+	out := renderSettings(t, settings, content, "en")
+	for _, tc := range []struct{ id, message string }{
+		{"settings-honeymoon-heading", "Unavailable — set CARTO_API_KEY to enable this map."},
+		{"settings-places-heading", "Unavailable — set CARTO_API_KEY to enable this map."},
+		{"settings-chatbot-heading", "Unavailable — set OPENROUTER_API_KEY to enable the chatbot."},
+	} {
+		slice := sectionSlice(out, `id="`+tc.id+`"`)
+		if !strings.Contains(slice, tc.message) {
+			t.Errorf("gated accordion %s misses the disabled message", tc.id)
+		}
+		if strings.Contains(slice, "data-bs-toggle") {
+			t.Errorf("gated accordion %s still carries data-bs-toggle", tc.id)
+		}
+	}
+	playlist := sectionSlice(out, `id="settings-playlists-heading"`)
+	if !strings.Contains(playlist, "data-bs-toggle") {
+		t.Error("playlist accordion lost its toggle without any key")
+	}
+	if !strings.Contains(out, `id="spotify-playlist"`) {
+		t.Error("playlist field is missing")
+	}
+	// a gated accordion keeps the stored values as hidden inputs only:
+	// no picker container, no add button, but every field is present
+	if strings.Contains(out, `id="places-container"`) || strings.Contains(out, `id="add-place-btn"`) {
+		t.Error("gated places accordion still renders the visible collection")
+	}
+	for _, want := range []string{
+		`name="place_label_0"`, `name="place_date_0"`, `name="place_name_0"`,
+		`name="place_address_0"`, `name="place_lat_0"`, `name="place_lng_0"`,
+		`name="place_media_id_0"`, `name="honeymoon_label_0"`,
+		`name="honeymoon_name_0"`, `name="impersonation_codename_0"`,
+		`name="impersonation_profile_0"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("gated accordion misses the stored value %q", want)
+		}
+	}
+	if !strings.Contains(out, `value="Bar"`) || !strings.Contains(out, `value="Serengeti"`) {
+		t.Error("gated accordions miss the stored place names")
 	}
 
-	// every card carries its own title/subtitle display controls and the
-	// effects switch, at the stored values; a fresh card template carries
-	// the same controls at the defaults
-	out := render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
+	// with the keys set, the same accordions open and render the
+	// visible collections
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	out = renderSettings(t, settings, content, "en")
+	for _, id := range []string{"settings-honeymoon-heading", "settings-places-heading", "settings-chatbot-heading"} {
+		slice := sectionSlice(out, `id="`+id+`"`)
+		if !strings.Contains(slice, "data-bs-toggle") {
+			t.Errorf("enabled accordion %s has no toggle", id)
+		}
+		if strings.Contains(slice, "Unavailable") {
+			t.Errorf("enabled accordion %s still shows a disabled message", id)
+		}
+	}
+	for _, want := range []string{`id="places-container"`, `id="honeymoon-container"`, `id="impersonations-container"`, `id="add-place-btn"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("enabled accordion misses %q", want)
+		}
+	}
+
+	// a honeymoon place without an image renders the hidden preview
+	content.Honeymoon = []models.Place{{Label: "NoMedia", Name: "Plain"}}
+	out = renderSettings(t, settings, content, "en")
+	honeymoon := sectionSlice(out, `id="settings-honeymoon-heading"`)
+	if !strings.Contains(honeymoon, `id="honeymoon-image-preview-0" style="display:none"`) {
+		t.Error("honeymoon place without an image misses its hidden preview")
+	}
+}
+
+func TestRenderAppearanceGroup(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	out := renderSettings(t, settings, content, "en")
+
+	// general area before the movable list: home background, flora
+	// corners, shared labels
+	movables := strings.Index(out, `id="movable-accordions"`)
+	if movables < 0 {
+		t.Fatal("movable accordions container is missing")
+	}
+	for _, want := range []string{
+		`id="home-bg-color"`, `id="flora-bl-file"`, `id="flora-tr-file"`,
+		`name="homepage_label_en_home.getting_married"`,
+		`name="homepage_label_it_home.ceremony"`,
+		`name="homepage_label_en_invitation.submitted_message"`,
+		`name="homepage_label_en_chat.title"`,
+		`name="homepage_label_en_gift.thank_you"`,
+		`name="homepage_label_en_btn.buy"`,
+	} {
+		idx := strings.Index(out, want)
+		if idx < 0 || idx > movables {
+			t.Errorf("general area misses %q before the movable list", want)
+		}
+	}
+	// the stored ceremony override renders in the general area
+	if !strings.Contains(out, `value="The Rite"`) {
+		t.Error("general area misses the stored ceremony override")
+	}
+	// envelope colour, stamp and page background left the general area
+	// for the invitation accordion
+	for _, want := range []string{`id="envelope-color"`, `id="page-bg-color"`, `id="stamp-file"`} {
+		if idx := strings.Index(out, want); idx < 0 || idx < movables {
+			t.Errorf("%q is not in the invitation accordion", want)
+		}
+	}
+
+	// movable accordions in homepage order with the section names
+	inOrder(t, out, []string{
+		`id="movable-landing"`, `id="movable-venues"`, `id="movable-soundtrack"`,
+		`id="movable-places"`, `id="movable-honeymoon"`, `id="movable-registry"`,
+	})
+	for _, title := range []string{
+		"Section Landing", "Section Location", "Section Soundtrack",
+		"Section Our places", "Section Honeymoon", "Section Wedding List",
+	} {
+		if !strings.Contains(out, `<span class="settings-section-title">`+title+`</span>`) {
+			t.Errorf("movable accordion title %q is missing", title)
+		}
+	}
+	// separator and page accordions after the movable list
+	separator := strings.Index(out, `<hr class="dashboard-appearance-separator">`)
+	invitation := strings.Index(out, `id="page-invitation"`)
+	ceremony := strings.Index(out, `id="page-ceremony"`)
+	registry := strings.Index(out, `id="movable-registry"`)
+	if separator < 0 || invitation < 0 || ceremony < 0 || !(registry < separator && separator < invitation && invitation < ceremony) {
+		t.Errorf("separator %d, invitation %d and ceremony %d are not in order after the movables", separator, invitation, ceremony)
+	}
+	// invitation accordion: translations, envelope, stamp, page
+	// background, letter texture and dimming
+	invite := sectionSlice(out, `id="page-invitation-heading"`)
+	for _, want := range []string{
+		`name="homepage_label_en_invitation.title"`,
+		`name="homepage_label_it_invitation.rsvp"`,
+		`name="homepage_label_en_invitation.close_envelope"`,
+		`name="envelope_color"`, `name="stamp_media_id"`, `name="page_bg_color"`,
+		`name="letter_texture"`, `name="letter_dimming"`,
+	} {
+		if !strings.Contains(invite, want) {
+			t.Errorf("invitation accordion misses %q", want)
+		}
+	}
+	// ceremony accordion: texture and dimming only, no label fields
+	cerem := sectionSlice(out, `id="page-ceremony-heading"`)
+	for _, want := range []string{`name="ceremony_texture"`, `name="ceremony_dimming"`} {
+		if !strings.Contains(cerem, want) {
+			t.Errorf("ceremony accordion misses %q", want)
+		}
+	}
+	if strings.Contains(cerem, "homepage_label_") {
+		t.Error("ceremony accordion carries label fields")
+	}
+	// drag script after the page accordions
+	if !strings.Contains(out, "renumberMovable") || !strings.Contains(out, "movableLastPosition") {
+		t.Error("movable drag script is missing")
+	}
+}
+
+func TestRenderMovableSectionBlock(t *testing.T) {
+	settings := fullSettings()
+	settings.HeroKickerHidden = true
+	settings.HeroKickerSize = 150
+	settings.LandingTextureOff = true
+	content := SettingsContent{HomepageLabels: map[string]map[string]string{}}
+	out := renderSettings(t, settings, content, "en")
+
+	landing := sectionSlice(out, `id="movable-landing-heading"`)
+	for _, want := range []string{
+		`name="hero_kicker_show"`, `name="hero_kicker_size"`,
+		`name="hero_names_show"`, `name="hero_date_show"`, `name="hero_time_show"`,
+		`name="landing_texture"`, `name="landing_dimming"`,
+		`name="hero_text_anchor"`, `id="homepage-hero-backgrounds-container"`,
+	} {
+		if !strings.Contains(landing, want) {
+			t.Errorf("landing accordion misses %q", want)
+		}
+	}
+	// show/hide is a checkbox now: the hidden kicker renders unchecked
+	// at the stored size, the switched-off texture unchecked
+	if tag := inputTag(landing, "hero_kicker_show"); !strings.Contains(tag, `type="checkbox"`) || strings.Contains(tag, "checked") {
+		t.Errorf("kicker show renders as %q, want an unchecked checkbox", tag)
+	}
+	if tag := inputTag(landing, "hero_kicker_size"); !strings.Contains(tag, `value="150"`) || !strings.Contains(tag, `min="50"`) || !strings.Contains(tag, `max="200"`) {
+		t.Errorf("kicker size renders as %q, want the stored 150 in 50-200", tag)
+	}
+	if tag := inputTag(landing, "landing_texture"); strings.Contains(tag, "checked") {
+		t.Errorf("switched-off texture renders checked: %q", tag)
+	}
+	if tag := inputTag(landing, "landing_dimming"); !strings.Contains(tag, "checked") {
+		t.Errorf("switched-on dimming renders unchecked: %q", tag)
+	}
+
+	// venues: label rows with translations, accommodations as
+	// translation-only rows
+	venues := sectionSlice(out, `id="movable-venues-heading"`)
+	for _, want := range []string{
+		`name="venues_title_show"`, `name="venues_title_size"`,
+		`name="homepage_label_en_home.venues"`, `name="homepage_label_it_home.venues_description"`,
+		`name="homepage_label_en_home.accommodations"`,
+		`name="homepage_label_en_home.accommodations_description"`,
+		`name="venues_texture"`, `name="venues_dimming"`,
+	} {
+		if !strings.Contains(venues, want) {
+			t.Errorf("venues accordion misses %q", want)
+		}
+	}
+	// registry in standard mode names the standard key and keeps the
+	// coordinate key out of the form
+	registry := sectionSlice(out, `id="movable-registry-heading"`)
+	if !strings.Contains(registry, `name="homepage_label_en_home.registry"`) {
+		t.Error("registry accordion misses the standard registry label")
+	}
+	if strings.Contains(registry, `name="homepage_label_en_home.registry_coordinate"`) {
+		t.Error("registry accordion shows the coordinate label in standard mode")
+	}
+	for _, want := range []string{
+		`name="gift_title_show"`, `name="gift_subtitle_show"`,
+		`name="homepage_label_en_home.generic_gift"`, `name="homepage_label_en_home.remaining"`,
+		`name="registry_texture"`, `name="gifts_mode"`,
+	} {
+		if !strings.Contains(registry, want) {
+			t.Errorf("registry accordion misses %q", want)
+		}
+	}
+
+	// coordinate mode swaps the title key and the section name
+	settings.GiftsMode = "coordinate"
+	out = renderSettings(t, settings, content, "en")
+	if !strings.Contains(out, `<span class="settings-section-title">Section Gift</span>`) {
+		t.Error("coordinate mode misses the gift section name")
+	}
+	registry = sectionSlice(out, `id="movable-registry-heading"`)
+	if !strings.Contains(registry, `name="homepage_label_en_home.registry_coordinate"`) {
+		t.Error("coordinate mode misses the coordinate registry label")
+	}
+	if strings.Contains(registry, `name="homepage_label_en_home.registry"`) {
+		t.Error("coordinate mode shows the standard registry label")
+	}
+}
+
+func TestRenderMovableGreyOut(t *testing.T) {
+	// soundtrack without a playlist and registry without bank details
+	// grey out; landing and venues never do
+	settings := fullSettings()
+	settings.SpotifyPlaylist = ""
+	settings.BankAccountIBAN = ""
+	settings.BankAccountHolder = ""
+	settings.SoundtrackTitleHidden = true
+	settings.SoundtrackTextureOff = true
+	settings.GiftTitleHidden = true
+	content := SettingsContent{HomepageLabels: map[string]map[string]string{
+		"en": {"home.soundtrack": "My Soundtrack"},
+	}}
+	out := renderSettings(t, settings, content, "en")
+
+	soundtrack := sectionSlice(out, `id="movable-soundtrack-heading"`)
+	if !strings.Contains(soundtrack, "No playlist configured — add a Spotify playlist URL in Playlist Spotify to style this section.") {
+		t.Error("soundtrack accordion misses the no-playlist message")
+	}
+	if strings.Contains(soundtrack, "data-bs-toggle") {
+		t.Error("greyed-out soundtrack accordion still carries data-bs-toggle")
+	}
+	if !strings.Contains(soundtrack, `type="hidden" name="soundtrack_title_show" value="0"`) {
+		t.Error("greyed-out soundtrack accordion misses the stored hidden show value")
+	}
+	if !strings.Contains(soundtrack, `type="hidden" name="soundtrack_subtitle_show" value="1"`) {
+		t.Error("greyed-out soundtrack accordion misses the stored shown show value")
+	}
+	if strings.Contains(soundtrack, `name="soundtrack_texture"`) {
+		t.Error("greyed-out soundtrack accordion keeps the switched-off texture")
+	}
+	if !strings.Contains(soundtrack, `type="hidden" name="soundtrack_dimming" value="on"`) {
+		t.Error("greyed-out soundtrack accordion misses the switched-on dimming")
+	}
+	if !strings.Contains(soundtrack, `type="hidden" name="homepage_label_en_home.soundtrack" value="My Soundtrack"`) {
+		t.Error("greyed-out soundtrack accordion misses the stored label override")
+	}
+	registry := sectionSlice(out, `id="movable-registry-heading"`)
+	if !strings.Contains(registry, "Bank details not configured — add the IBAN and the account holder in the settings to style this section.") {
+		t.Error("registry accordion misses the no-bank message")
+	}
+	if strings.Contains(registry, "data-bs-toggle") {
+		t.Error("greyed-out registry accordion still carries data-bs-toggle")
+	}
+	if !strings.Contains(registry, `type="hidden" name="gift_title_show" value="0"`) || !strings.Contains(registry, `type="hidden" name="gifts_mode"`) {
+		t.Error("greyed-out registry accordion misses the stored values")
+	}
+	landing := sectionSlice(out, `id="movable-landing-heading"`)
+	if !strings.Contains(landing, "data-bs-toggle") {
+		t.Error("landing accordion lost its toggle")
+	}
+	venues := sectionSlice(out, `id="movable-venues-heading"`)
+	if !strings.Contains(venues, "data-bs-toggle") {
+		t.Error("venues accordion lost its toggle")
+	}
+
+	// places and honeymoon: the environment message wins over the
+	// content message
+	places := sectionSlice(out, `id="movable-places-heading"`)
+	if !strings.Contains(places, "Unavailable — set CARTO_API_KEY to enable this map.") {
+		t.Error("places accordion misses the map-key message when the key is off")
+	}
+	if strings.Contains(places, "No places configured") {
+		t.Error("places accordion shows the content message when the key is off")
+	}
+	honeymoon := sectionSlice(out, `id="movable-honeymoon-heading"`)
+	if !strings.Contains(honeymoon, "Unavailable — set CARTO_API_KEY to enable this map.") {
+		t.Error("honeymoon accordion misses the map-key message when the key is off")
+	}
+
+	// with the key on but no places, the content message shows instead
+	content.MapsEnabled = true
+	out = renderSettings(t, settings, content, "en")
+	places = sectionSlice(out, `id="movable-places-heading"`)
+	if !strings.Contains(places, "No places configured — add at least one place in Mappa Luoghi to style this section.") {
+		t.Error("places accordion misses the no-places message with the key on")
+	}
+	honeymoon = sectionSlice(out, `id="movable-honeymoon-heading"`)
+	if !strings.Contains(honeymoon, "No honeymoon places configured — add at least one place in Mappa Viaggio di Nozze to style this section.") {
+		t.Error("honeymoon accordion misses the no-honeymoon message with the key on")
+	}
+
+	// with a playlist and bank details, soundtrack and registry open
+	settings.SpotifyPlaylist = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+	settings.BankAccountIBAN = "IT60X0542811101000000123456"
+	settings.BankAccountHolder = "Davide Pucci"
+	out = renderSettings(t, settings, content, "en")
+	for _, id := range []string{"movable-soundtrack-heading", "movable-registry-heading"} {
+		slice := sectionSlice(out, `id="`+id+`"`)
+		if !strings.Contains(slice, "data-bs-toggle") {
+			t.Errorf("configured accordion %s has no toggle", id)
+		}
+	}
+}
+
+func TestRenderMovableCustomSections(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	content.CustomSections = []models.CustomSection{
+		{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleHidden: true, SubtitleSize: 80, TextureOff: true, DimmingOff: true},
+		{ID: 12, Position: 3, HeaderEn: "Plain", BodyEn: "Text"},
+		{ID: 13, Position: 1},
+	}
+	out := renderSettings(t, settings, content, "en")
+
+	// homepage order: the position-1 fallback custom first, then
+	// landing, the position-2 custom, venues, the position-3 custom,
+	// soundtrack
+	inOrder(t, out, []string{
+		`id="movable-custom-13"`, `id="movable-landing"`, `id="movable-custom-11"`,
+		`id="movable-venues"`, `id="movable-custom-12"`, `id="movable-soundtrack"`,
+	})
+	for _, title := range []string{"Section Gallery", "Section Plain", "Section Custom section 1"} {
+		if !strings.Contains(out, `<span class="settings-section-title">`+title+`</span>`) {
+			t.Errorf("movable custom accordion title %q is missing", title)
+		}
+	}
+	// only the custom accordions carry a drag handle; built-ins stay fixed
+	for _, id := range []string{"movable-custom-11", "movable-custom-12", "movable-custom-13"} {
+		slice := sectionSlice(out, `id="`+id+`-heading"`)
+		if !strings.Contains(slice, "movable-accordion-drag-handle") || !strings.Contains(slice, `draggable="true"`) {
+			t.Errorf("movable custom accordion %s misses its drag handle", id)
+		}
+	}
+	for _, id := range []string{"movable-landing", "movable-venues", "movable-soundtrack"} {
+		slice := sectionSlice(out, `id="`+id+`-heading"`)
+		if strings.Contains(slice, "movable-accordion-drag-handle") {
+			t.Errorf("built-in accordion %s carries a drag handle", id)
+		}
+	}
+	// the fallback custom carries its renumbering title; titled customs
+	// carry an empty one
+	if !strings.Contains(out, `data-fallback-title="Section Custom section"`) {
+		t.Error("fallback custom accordion misses its renumbering title")
+	}
+	if got := strings.Count(out, `data-fallback-title=""`); got != 2 {
+		t.Errorf("titled custom accordions carry %d empty fallback titles, want 2", got)
+	}
+	// display controls live in the movable accordion, not in the card
+	custom11 := sectionSlice(out, `id="movable-custom-11-heading"`)
 	for _, want := range []string{
 		`name="custom_section_title_show_0"`, `name="custom_section_title_size_0"`,
 		`name="custom_section_subtitle_show_0"`, `name="custom_section_subtitle_size_0"`,
-		`name="custom_section_effects_0"`,
-		`name="custom_section_title_show_1"`, `name="custom_section_title_size_1"`,
-		`name="custom_section_subtitle_show_1"`, `name="custom_section_subtitle_size_1"`,
-		`name="custom_section_effects_1"`,
-		`name="custom_section_title_show___INDEX__"`, `name="custom_section_title_size___INDEX__"`,
-		`name="custom_section_subtitle_show___INDEX__"`, `name="custom_section_subtitle_size___INDEX__"`,
-		`name="custom_section_effects___INDEX__"`,
+		`name="custom_section_texture_0"`, `name="custom_section_dimming_0"`,
 	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("custom section display controls missing %q", want)
+		if !strings.Contains(custom11, want) {
+			t.Errorf("movable custom accordion misses %q", want)
 		}
 	}
-	if !strings.Contains(out, `name="custom_section_title_size_0"`) || !strings.Contains(out, `value="150"`) {
-		t.Error("custom section display misses the stored title size")
+	if tag := inputTag(custom11, "custom_section_title_show_0"); strings.Contains(tag, "checked") {
+		t.Errorf("hidden custom title renders checked: %q", tag)
 	}
-	if !strings.Contains(out, `name="custom_section_subtitle_size_0"`) || !strings.Contains(out, `value="80"`) {
-		t.Error("custom section display misses the stored subtitle size")
+	if tag := inputTag(custom11, "custom_section_title_size_0"); !strings.Contains(tag, `value="150"`) {
+		t.Errorf("custom title size renders as %q, want 150", tag)
+	}
+	if tag := inputTag(custom11, "custom_section_texture_0"); strings.Contains(tag, "checked") {
+		t.Errorf("switched-off custom texture renders checked: %q", tag)
+	}
+	// the card keeps the content and the position as a hidden input,
+	// and the drag maps the card by its custom id
+	if !strings.Contains(out, `data-custom-id="11"`) {
+		t.Error("custom section card misses its drag id")
+	}
+	if tag := inputTag(out, "custom_section_position_0"); !strings.Contains(tag, `type="hidden"`) || !strings.Contains(tag, `value="2"`) {
+		t.Errorf("custom section position renders as %q, want a hidden 2", tag)
+	}
+	if strings.Contains(out, `type="number" name="custom_section_position_`) {
+		t.Error("custom section position still renders a visible number input")
+	}
+	if strings.Contains(out, `name="custom_section_title_show___INDEX__"`) {
+		t.Error("custom section template still carries display controls")
+	}
+	if !strings.Contains(out, `name="custom_section_position___INDEX__"`) {
+		t.Error("custom section template misses the hidden position")
+	}
+	if tag := inputTag(out, "custom_section_position___INDEX__"); !strings.Contains(tag, `type="hidden"`) {
+		t.Errorf("custom section template position renders as %q, want hidden", tag)
+	}
+}
+
+func TestRenderSettingsItalian(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	out := renderSettings(t, settings, content, "it")
+	for _, title := range []string{
+		"Sezione Location", "Sezione Colonna sonora", "Sezione I nostri luoghi",
+		"Sezione Viaggio di nozze", "Sezione Lista nozze",
+	} {
+		if !strings.Contains(out, `<span class="settings-section-title">`+title+`</span>`) {
+			t.Errorf("italian movable title %q is missing", title)
+		}
+	}
+	// the custom name follows the dashboard language, then the other one
+	content.CustomSections = []models.CustomSection{{ID: 9, Position: 1, HeaderIt: "Galleria"}}
+	out = renderSettings(t, settings, content, "it")
+	if !strings.Contains(out, `<span class="settings-section-title">Sezione Galleria</span>`) {
+		t.Error("italian custom accordion misses the Italian header")
+	}
+}
+
+func TestMovableDisabledMessage(t *testing.T) {
+	tr := i18n.NewT("en")
+	settings := fullSettings()
+	places := []models.Place{{Label: "Bar"}}
+	honeymoon := []models.Place{{Label: "Safari"}}
+	if got := movableDisabledMessage("#landing", true, settings, places, honeymoon, tr); got != "" {
+		t.Errorf("landing message = %q, want empty", got)
+	}
+	if got := movableDisabledMessage("#soundtrack", true, settings, nil, nil, tr); got != "" {
+		t.Errorf("soundtrack with a playlist message = %q, want empty", got)
+	}
+	settings.SpotifyPlaylist = ""
+	if got := movableDisabledMessage("#soundtrack", true, settings, nil, nil, tr); !strings.Contains(got, "No playlist configured") {
+		t.Errorf("soundtrack message = %q, want the no-playlist message", got)
+	}
+	if got := movableDisabledMessage("#places", false, settings, nil, nil, tr); !strings.Contains(got, "CARTO_API_KEY") {
+		t.Errorf("places message without the key = %q, want the key message", got)
+	}
+	if got := movableDisabledMessage("#places", true, settings, nil, nil, tr); !strings.Contains(got, "No places configured") {
+		t.Errorf("places message without places = %q, want the no-places message", got)
+	}
+	if got := movableDisabledMessage("#places", true, settings, places, nil, tr); got != "" {
+		t.Errorf("places message with places = %q, want empty", got)
+	}
+	if got := movableDisabledMessage("#honeymoon", false, settings, nil, nil, tr); !strings.Contains(got, "CARTO_API_KEY") {
+		t.Errorf("honeymoon message without the key = %q, want the key message", got)
+	}
+	if got := movableDisabledMessage("#honeymoon", true, settings, nil, nil, tr); !strings.Contains(got, "No honeymoon places configured") {
+		t.Errorf("honeymoon message without places = %q, want the no-honeymoon message", got)
+	}
+	if got := movableDisabledMessage("#honeymoon", true, settings, nil, honeymoon, tr); got != "" {
+		t.Errorf("honeymoon message with places = %q, want empty", got)
+	}
+	settings.BankAccountIBAN = ""
+	if got := movableDisabledMessage("#registry", true, settings, nil, nil, tr); !strings.Contains(got, "Bank details not configured") {
+		t.Errorf("registry message without the IBAN = %q, want the no-bank message", got)
+	}
+	settings.BankAccountIBAN = "IT60X0542811101000000123456"
+	settings.BankAccountHolder = ""
+	if got := movableDisabledMessage("#registry", true, settings, nil, nil, tr); !strings.Contains(got, "Bank details not configured") {
+		t.Errorf("registry message without the holder = %q, want the no-bank message", got)
+	}
+	settings.BankAccountHolder = "Davide Pucci"
+	if got := movableDisabledMessage("#registry", true, settings, nil, nil, tr); got != "" {
+		t.Errorf("registry message with bank details = %q, want empty", got)
+	}
+}
+
+func TestCustomSectionDashboardName(t *testing.T) {
+	tr := i18n.NewT("en")
+	section := models.CustomSection{ID: 1, Position: 2, HeaderEn: "Gallery", HeaderIt: "Galleria"}
+	if got, fallback := customSectionDashboardName(section, "en", tr); got != "Gallery" || fallback {
+		t.Errorf("en name = %q fallback %v, want Gallery false", got, fallback)
+	}
+	if got, fallback := customSectionDashboardName(section, "it", tr); got != "Galleria" || fallback {
+		t.Errorf("it name = %q fallback %v, want Galleria false", got, fallback)
+	}
+	section.HeaderEn = ""
+	if got, fallback := customSectionDashboardName(section, "en", tr); got != "Galleria" || fallback {
+		t.Errorf("en name without an English header = %q fallback %v, want Galleria false", got, fallback)
+	}
+	section.HeaderIt = ""
+	section.HeaderEn = "Gallery"
+	if got, fallback := customSectionDashboardName(section, "it", tr); got != "Gallery" || fallback {
+		t.Errorf("it name without an Italian header = %q fallback %v, want Gallery false", got, fallback)
+	}
+	section.HeaderEn = ""
+	if got, fallback := customSectionDashboardName(section, "en", tr); got != "Custom section 2" || !fallback {
+		t.Errorf("fallback name = %q fallback %v, want Custom section 2 true", got, fallback)
+	}
+	if got := customSectionFallbackTitle(section, "en", tr); got != "Section Custom section" {
+		t.Errorf("fallback title = %q, want Section Custom section", got)
+	}
+	section.HeaderEn = "Gallery"
+	if got := customSectionFallbackTitle(section, "en", tr); got != "" {
+		t.Errorf("titled fallback title = %q, want empty", got)
+	}
+}
+
+func TestRegistrySectionName(t *testing.T) {
+	tr := i18n.NewT("en")
+	if got := registrySectionName("standard", tr); got != "Wedding List" {
+		t.Errorf("standard registry name = %q, want Wedding List", got)
+	}
+	if got := registrySectionName("coordinate", tr); got != "Gift" {
+		t.Errorf("coordinate registry name = %q, want Gift", got)
+	}
+	if got := registrySectionName("", tr); got != "Wedding List" {
+		t.Errorf("unset registry name = %q, want Wedding List", got)
+	}
+}
+
+func TestGatedMessage(t *testing.T) {
+	tr := i18n.NewT("en")
+	if got := gatedMessage(true, tr, "dashboard.disabled_carto"); got != "" {
+		t.Errorf("enabled gate message = %q, want empty", got)
+	}
+	if got := gatedMessage(false, tr, "dashboard.disabled_carto"); !strings.Contains(got, "CARTO_API_KEY") {
+		t.Errorf("disabled gate message = %q, want the key message", got)
 	}
 }

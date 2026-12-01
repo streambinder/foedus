@@ -85,7 +85,15 @@ func TestRenderToNonBufferWriter(t *testing.T) {
 		want      string
 	}{
 		{"text row", textDisplayRow("venues_title", "Venues title", false, 100), `name="venues_title_show"`},
-		{"effects row", effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", false), `name="venues_effects"`},
+		{"effects row", effectsCheckboxes("venues", "Venues texture and dimming", false, false), `name="venues_texture"`},
+		{"hidden label", hiddenLabel("home.venues", map[string]map[string]string{"en": {"home.venues": "V"}}), `name="homepage_label_en_home.venues"`},
+		{"hidden show size", hiddenShowSize("venues_title", true, 150), `name="venues_title_show"`},
+		{"hidden effects", hiddenEffects("venues", true, false), `name="venues_dimming"`},
+		{"section label row", sectionLabelRow("venues_title", "Venues title", false, 100, "home.venues", map[string]map[string]string{}, i18n.Defaults("en")), `name="homepage_label_en_home.venues"`},
+		{"label translation row", labelTranslationRow("home.venues", map[string]map[string]string{}, i18n.Defaults("en")), `name="homepage_label_en_home.venues"`},
+		{"settings accordion header", settingsAccordionHeader("settings-playlists", "Playlist Spotify", "", ""), `data-bs-target="#settings-playlists-panel"`},
+		{"movable accordion header", movableAccordionHeader("movable-venues", "Section Location", "", false), `data-bs-target="#movable-venues-panel"`},
+		{"movable custom accordion", movableCustomAccordion(models.CustomSection{ID: 5, Position: 1, HeaderEn: "Extra", BodyEn: "More"}, 0, "en", i18n.NewT("en")), `name="custom_section_title_show_0"`},
 		{"home", Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}), "Davide"},
 		{"custom section", CustomSection(settings, models.CustomSection{ID: 7, Position: 2, HeaderEn: "Extra", BodyEn: "More"}, customPlan, "en"), `<h2 class="section-title">Extra</h2>`},
 		{"settings results", SettingsResults(dashSettings, dashContent, "csrf", "", i18n.NewT("en"), "en"), `name="venues_title_show"`},
