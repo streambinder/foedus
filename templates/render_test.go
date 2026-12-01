@@ -407,7 +407,8 @@ func TestRenderInvitationTextToggles(t *testing.T) {
 	settings.HeroDateHidden = true
 	settings.HeroTimeHidden = true
 	settings.HeroKickerSize = 150
-	settings.LetterEffectsOff = true
+	settings.LetterTextureOff = true
+	settings.LetterDimmingOff = true
 	out = render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
 	for _, absent := range []string{
 		"Annunciamo il nostro matrimonio", "17 luglio 2027",

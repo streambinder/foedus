@@ -31,6 +31,85 @@ func TestNewT(t *testing.T) {
 	}
 }
 
+func TestDashboardKeys(t *testing.T) {
+	// the section prefix and the custom-section fallback follow the
+	// dashboard language
+	if got := NewT("en")("dashboard.section_prefix"); got != "Section" {
+		t.Errorf("english section prefix = %q", got)
+	}
+	if got := NewT("it")("dashboard.section_prefix"); got != "Sezione" {
+		t.Errorf("italian section prefix = %q", got)
+	}
+	if got := NewT("en")("dashboard.custom_section_fallback"); got != "Custom section" {
+		t.Errorf("english custom-section fallback = %q", got)
+	}
+	if got := NewT("it")("dashboard.custom_section_fallback"); got != "Sezione personalizzata" {
+		t.Errorf("italian custom-section fallback = %q", got)
+	}
+	// the seven settings-accordion names are proper nouns: the same
+	// string in both languages, never the key itself
+	for _, key := range []string{
+		"dashboard.settings_custom_sections",
+		"dashboard.settings_honeymoon_map",
+		"dashboard.settings_places_map",
+		"dashboard.settings_parking",
+		"dashboard.settings_accommodations",
+		"dashboard.settings_playlist",
+		"dashboard.settings_chatbot",
+	} {
+		en, it := NewT("en")(key), NewT("it")(key)
+		if en == key || it == key {
+			t.Errorf("accordion name %q untranslated in a language: en %q it %q", key, en, it)
+		}
+		if en != it {
+			t.Errorf("accordion name %q differs across languages: en %q it %q", key, en, it)
+		}
+	}
+	// the disabled-accordion messages name what is missing, word for word
+	for _, tc := range []struct {
+		key    string
+		en, it string
+	}{
+		{
+			"dashboard.disabled_carto",
+			"Unavailable — set CARTO_API_KEY to enable this map.",
+			"Non disponibile — imposta CARTO_API_KEY per attivare questa mappa.",
+		},
+		{
+			"dashboard.disabled_openrouter",
+			"Unavailable — set OPENROUTER_API_KEY to enable the chatbot.",
+			"Non disponibile — imposta OPENROUTER_API_KEY per attivare il chatbot.",
+		},
+		{
+			"dashboard.disabled_no_playlist",
+			"No playlist configured — add a Spotify playlist URL in Playlist Spotify to style this section.",
+			"Nessuna playlist configurata — aggiungi l'URL di una playlist Spotify in Playlist Spotify per personalizzare questa sezione.",
+		},
+		{
+			"dashboard.disabled_no_places",
+			"No places configured — add at least one place in Mappa Luoghi to style this section.",
+			"Nessun luogo configurato — aggiungi almeno un luogo in Mappa Luoghi per personalizzare questa sezione.",
+		},
+		{
+			"dashboard.disabled_no_honeymoon",
+			"No honeymoon places configured — add at least one place in Mappa Viaggio di Nozze to style this section.",
+			"Nessun luogo di viaggio di nozze configurato — aggiungi almeno un luogo in Mappa Viaggio di Nozze per personalizzare questa sezione.",
+		},
+		{
+			"dashboard.disabled_no_bank",
+			"Bank details not configured — add the IBAN and the account holder in the settings to style this section.",
+			"Dati bancari non configurati — aggiungi IBAN e intestatario nelle impostazioni per personalizzare questa sezione.",
+		},
+	} {
+		if got := NewT("en")(tc.key); got != tc.en {
+			t.Errorf("english %s = %q, want %q", tc.key, got, tc.en)
+		}
+		if got := NewT("it")(tc.key); got != tc.it {
+			t.Errorf("italian %s = %q, want %q", tc.key, got, tc.it)
+		}
+	}
+}
+
 func TestNewTWithOverrides(t *testing.T) {
 	translator := NewTWithOverrides("en", map[string]string{"title.setup": "Custom Setup"})
 	if got := translator("title.setup"); got != "Custom Setup" {

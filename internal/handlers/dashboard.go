@@ -148,7 +148,12 @@ func loadSettingsContent() (templates.SettingsContent, error) {
 		return content, err
 	}
 	content.HomepageLabels, err = database.GetAllHomepageLabels()
-	return content, err
+	if err != nil {
+		return content, err
+	}
+	content.MapsEnabled = CartoEnabled()
+	content.ChatEnabled = ChatEnabled()
+	return content, nil
 }
 
 func DashboardIndex(c *fiber.Ctx) error {
@@ -706,6 +711,42 @@ func parseHeroBackgrounds(c *fiber.Ctx, q database.Querier, logger *slog.Logger,
 	return backgrounds, nil
 }
 
+// movableEntry is one row of the dashboard movable list, in dashboard
+// order: a built-in homepage section or a custom section. Grey marks a
+// built-in that does not render: it stays a visual anchor but consumes
+// no rendered place.
+type movableEntry struct {
+	builtIn string // anchor without '#', e.g. "landing"; empty for a custom section
+	grey    bool
+	custom  models.CustomSection
+}
+
+// renumberCustomSections assigns the full-renumber positions and sort
+// orders to the custom sections of an ordered movable list: position is
+// 1 + the non-grey built-ins before the custom, so position 1 renders
+// before landing; customs in one gap share the position, and sort_order
+// is the index of the custom among customs in that order. A grey
+// built-in consumes no rendered place, so a custom dropped above it
+// takes the position of the next rendered built-in. A delete leaves
+// holes; positions re-densify at the next drop, never at delete time.
+func renumberCustomSections(entries []movableEntry) []models.CustomSection {
+	var customs []models.CustomSection
+	rendered := 0
+	for _, entry := range entries {
+		if entry.builtIn != "" {
+			if !entry.grey {
+				rendered++
+			}
+			continue
+		}
+		custom := entry.custom
+		custom.Position = rendered + 1
+		custom.SortOrder = len(customs)
+		customs = append(customs, custom)
+	}
+	return customs
+}
+
 // parseCustomSections reads the declared custom-section cards. A card with
 // every text field empty, no position, and no media on any side is
 // skipped; any other card must have a header in at least one language, a
@@ -778,7 +819,8 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 			TitleSize:      display.TitleSize,
 			SubtitleHidden: display.SubtitleHidden,
 			SubtitleSize:   display.SubtitleSize,
-			EffectsOff:     display.EffectsOff,
+			TextureOff:     display.TextureOff,
+			DimmingOff:     display.DimmingOff,
 		})
 	}
 	// guard against a silent wipe: if the form claimed N section cards but
@@ -796,7 +838,9 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 // parseCustomSectionDisplay reads one card's title and subtitle
 // visibility and size and its effects switch. Empty keeps the current
 // rendering (shown at 100% with the effects on); anything outside the
-// allowed values rejects the save, and sizes clamp to range.
+// allowed values rejects the save, and sizes clamp to range. The single
+// switch sets both the texture and the dimming until the split
+// checkboxes land (Phase 3).
 func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, index int) (models.CustomSection, error) {
 	var display models.CustomSection
 	for _, vis := range []struct {
@@ -840,9 +884,9 @@ func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, i
 	raw := field("effects")
 	switch raw {
 	case "", "on":
-		display.EffectsOff = false
+		display.TextureOff, display.DimmingOff = false, false
 	case "off":
-		display.EffectsOff = true
+		display.TextureOff, display.DimmingOff = true, true
 	default:
 		logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_effects_%d", index), "value", raw)
 		return display, fiber.NewError(400, "invalid custom section effects")
@@ -1007,26 +1051,29 @@ func SaveSettings(c *fiber.Ctx) error {
 				*size.target = models.ClampTextSize(pct)
 			}
 		}
-		// texture and dimming: one on/off select per surface. Empty keeps
-		// the effects on, as they are today.
+		// texture and dimming: one on/off select per surface until the
+		// split checkboxes land (Phase 3): "off" switches both the grain
+		// and the wash off, anything else keeps both on, as the single
+		// switch did before the split.
 		for _, eff := range []struct {
-			field  string
-			target *bool
+			field   string
+			texture *bool
+			dimming *bool
 		}{
-			{"landing_effects", &updated.LandingEffectsOff},
-			{"registry_effects", &updated.RegistryEffectsOff},
-			{"letter_effects", &updated.LetterEffectsOff},
-			{"venues_effects", &updated.VenuesEffectsOff},
-			{"soundtrack_effects", &updated.SoundtrackEffectsOff},
-			{"places_effects", &updated.PlacesEffectsOff},
-			{"honeymoon_effects", &updated.HoneymoonEffectsOff},
+			{"landing_effects", &updated.LandingTextureOff, &updated.LandingDimmingOff},
+			{"registry_effects", &updated.RegistryTextureOff, &updated.RegistryDimmingOff},
+			{"letter_effects", &updated.LetterTextureOff, &updated.LetterDimmingOff},
+			{"venues_effects", &updated.VenuesTextureOff, &updated.VenuesDimmingOff},
+			{"soundtrack_effects", &updated.SoundtrackTextureOff, &updated.SoundtrackDimmingOff},
+			{"places_effects", &updated.PlacesTextureOff, &updated.PlacesDimmingOff},
+			{"honeymoon_effects", &updated.HoneymoonTextureOff, &updated.HoneymoonDimmingOff},
 		} {
 			raw := strings.TrimSpace(c.FormValue(eff.field))
 			switch raw {
 			case "", "on":
-				*eff.target = false
+				*eff.texture, *eff.dimming = false, false
 			case "off":
-				*eff.target = true
+				*eff.texture, *eff.dimming = true, true
 			default:
 				logger.Warn("settings save rejected", "field", eff.field, "value", raw)
 				return fiber.NewError(400, "invalid "+eff.field)
