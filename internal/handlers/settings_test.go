@@ -198,6 +198,12 @@ func TestSaveSettingsRejections(t *testing.T) {
 			f.Set("custom_section_position_0", "2")
 			f.Set("custom_section_body_en_0", "Body without header")
 		}},
+		{"custom section header in English only", func(f url.Values) {
+			f.Set("custom_section_count", "1")
+			f.Set("custom_section_position_0", "2")
+			f.Set("custom_section_header_en_0", "Header only")
+			f.Set("custom_section_body_en_0", "Body without Italian header")
+		}},
 		{"custom section no body or image", func(f url.Values) {
 			f.Set("custom_section_count", "1")
 			f.Set("custom_section_position_0", "2")
@@ -333,6 +339,7 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	form := baseSettingsForm()
 	form.Set("custom_section_count", "1")
 	form.Set("custom_section_position_0", "3")
+	form.Set("custom_section_header_it_0", "Foto")
 	form.Set("custom_section_header_en_0", "Photos")
 	form.Set("custom_section_desktop_0", pngDataURI(t, "photos"))
 	// display fields ride the same card: hidden title at 150%, subtitle
@@ -356,28 +363,31 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 		t.Errorf("sections after header+image save display = %+v, want hidden 150 shown 80 off", sections[0])
 	}
 
-	// header + body, no image; Italian-only header and body
+	// header in Italian only is rejected now: the header is mandatory
+	// in both languages, because the anchor slug comes from the
+	// English title
 	form = baseSettingsForm()
 	form.Set("custom_section_count", "1")
 	form.Set("custom_section_position_0", "2")
 	form.Set("custom_section_header_it_0", "Solo italiano")
 	form.Set("custom_section_body_it_0", "Testo italiano")
 	status, _, _ = postForm(t, app, "/dashboard/settings", form)
-	if status != 302 {
-		t.Fatalf("header+body save: status %d, want 302", status)
+	if status != 400 {
+		t.Fatalf("italian-only header save: status %d, want 400", status)
 	}
 	sections, err = database.GetCustomSections()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sections) != 1 || sections[0].HeaderIt != "Solo italiano" || sections[0].HeaderEn != "" {
-		t.Errorf("sections after header+body save = %+v", sections)
+	if len(sections) != 1 || sections[0].HeaderEn != "Photos" {
+		t.Errorf("sections changed after rejection: %+v", sections)
 	}
 
 	// header + body image, no body text and no background
 	form = baseSettingsForm()
 	form.Set("custom_section_count", "1")
 	form.Set("custom_section_position_0", "4")
+	form.Set("custom_section_header_it_0", "Galleria")
 	form.Set("custom_section_header_en_0", "Gallery")
 	form.Set("custom_section_body_image_0", pngDataURI(t, "gallery"))
 	status, _, _ = postForm(t, app, "/dashboard/settings", form)
@@ -427,6 +437,7 @@ func TestSaveSettingsCustomSectionDisplayRejections(t *testing.T) {
 			form := baseSettingsForm()
 			form.Set("custom_section_count", "1")
 			form.Set("custom_section_position_0", "3")
+			form.Set("custom_section_header_it_0", "Foto")
 			form.Set("custom_section_header_en_0", "Photos")
 			form.Set("custom_section_desktop_0", pngDataURI(t, "photos"))
 			tc.mutate(form)
@@ -454,6 +465,7 @@ func TestSaveSettingsCustomSectionBodyImageRemoved(t *testing.T) {
 	form := baseSettingsForm()
 	form.Set("custom_section_count", "1")
 	form.Set("custom_section_position_0", "2")
+	form.Set("custom_section_header_it_0", "Galleria")
 	form.Set("custom_section_header_en_0", "Gallery")
 	form.Set("custom_section_body_image_0", pngDataURI(t, "gallery"))
 	status, _, _ := postForm(t, app, "/dashboard/settings", form)
@@ -473,6 +485,7 @@ func TestSaveSettingsCustomSectionBodyImageRemoved(t *testing.T) {
 	form = baseSettingsForm()
 	form.Set("custom_section_count", "1")
 	form.Set("custom_section_position_0", "2")
+	form.Set("custom_section_header_it_0", "Galleria")
 	form.Set("custom_section_header_en_0", "Gallery")
 	form.Set("custom_section_body_en_0", "Now with text instead")
 	status, _, _ = postForm(t, app, "/dashboard/settings", form)

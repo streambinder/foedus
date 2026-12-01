@@ -34,7 +34,7 @@ func (w nonBufferWriter) Write(p []byte) (int, error) { return w.buf.Write(p) }
 func TestRenderToNonBufferWriter(t *testing.T) {
 	settings, content, items, claimed := homeFixtures()
 	dashSettings, dashContent, guests, invitations := dashboardFixtures()
-	customPlan := homeSectionPlan{order: []string{"#custom-7"}}
+	customPlan := homeSectionPlan{order: []string{"#extra"}}
 	cases := []struct {
 		name      string
 		component templ.Component

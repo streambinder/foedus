@@ -324,15 +324,15 @@ func TestPlanHomeSections(t *testing.T) {
 	// a custom at position 2 renders between landing and venues
 	customs := []models.CustomSection{{ID: 7, Position: 2, HeaderEn: "Extra", BodyEn: "More"}}
 	plan = planHomeSections("", nil, nil, false, customs, "en")
-	want = []string{"#landing", "#custom-7", "#venues"}
+	want = []string{"#landing", "#extra", "#venues"}
 	if got := plan.order; !slices.Equal(got, want) {
 		t.Errorf("position 2 order = %v, want %v", got, want)
 	}
 	if got := plan.before["#venues"]; len(got) != 1 || got[0].ID != 7 {
 		t.Errorf("before venues = %+v, want the custom section", got)
 	}
-	if got := nextAnchor(plan.order, "#landing"); got != "#custom-7" {
-		t.Errorf("next landing with custom = %q, want #custom-7", got)
+	if got := nextAnchor(plan.order, "#landing"); got != "#extra" {
+		t.Errorf("next landing with custom = %q, want #extra", got)
 	}
 
 	// a custom at position 1 renders before landing; one past the end renders last
@@ -341,7 +341,7 @@ func TestPlanHomeSections(t *testing.T) {
 		{ID: 9, Position: 99, HeaderEn: "Last", BodyEn: "Last body"},
 	}
 	plan = planHomeSections("", nil, nil, true, customs, "en")
-	want = []string{"#custom-8", "#landing", "#venues", "#registry", "#custom-9"}
+	want = []string{"#first", "#landing", "#venues", "#registry", "#last"}
 	if got := plan.order; !slices.Equal(got, want) {
 		t.Errorf("edges order = %v, want %v", got, want)
 	}
@@ -358,9 +358,20 @@ func TestPlanHomeSections(t *testing.T) {
 		{ID: 10, Position: 2, HeaderEn: "First", BodyEn: "First body"},
 	}
 	plan = planHomeSections("", nil, nil, false, customs, "en")
-	want = []string{"#landing", "#custom-11", "#custom-10", "#venues"}
+	want = []string{"#landing", "#second", "#first", "#venues"}
 	if got := plan.order; !slices.Equal(got, want) {
 		t.Errorf("tie order = %v, want %v", got, want)
+	}
+
+	// a repeated English title takes a numeric suffix so anchors stay unique
+	customs = []models.CustomSection{
+		{ID: 13, Position: 2, HeaderEn: "Same", BodyEn: "One"},
+		{ID: 14, Position: 2, HeaderEn: "Same", BodyEn: "Two"},
+	}
+	plan = planHomeSections("", nil, nil, false, customs, "en")
+	want = []string{"#landing", "#same", "#same-2", "#venues"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("duplicate slug order = %v, want %v", got, want)
 	}
 
 	// a section invisible in the language leaves the order entirely
@@ -374,6 +385,24 @@ func TestPlanHomeSections(t *testing.T) {
 	want = []string{"#landing", "#custom-12", "#venues"}
 	if got := plan.order; !slices.Equal(got, want) {
 		t.Errorf("shown in Italian = %v, want %v", got, want)
+	}
+}
+
+func TestSlugify(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"Our honeymoon", "our-honeymoon"},
+		{"La luna di miele!", "la-luna-di-miele"},
+		{"Café & Bar", "cafe-bar"},
+		{"  Spaced   out  ", "spaced-out"},
+		{"L'été 2027", "l-ete-2027"},
+		{"100% Fun", "100-fun"},
+		{"", ""},
+		{"!!!", ""},
+	}
+	for _, tc := range cases {
+		if got := slugify(tc.in); got != tc.want {
+			t.Errorf("slugify(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }
 

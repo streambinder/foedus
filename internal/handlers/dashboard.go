@@ -746,9 +746,9 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 		if headerIt == "" && headerEn == "" && subtitleIt == "" && subtitleEn == "" && bodyIt == "" && bodyEn == "" && rawPosition == "" && desktopMediaID == 0 && mobileMediaID == 0 && bodyMediaID == 0 {
 			continue
 		}
-		if headerIt == "" && headerEn == "" {
+		if headerIt == "" || headerEn == "" {
 			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_header_%d", index))
-			return nil, fiber.NewError(400, "custom section needs a header")
+			return nil, fiber.NewError(400, "custom section needs a header in Italian and English")
 		}
 		if bodyIt == "" && bodyEn == "" && desktopMediaID == 0 && mobileMediaID == 0 && bodyMediaID == 0 {
 			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_body_%d", index))
