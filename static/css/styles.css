@@ -2099,6 +2099,15 @@ dialog.modal-overlay:not([open]) .modal-box {
   padding: var(--sp-3) 0 var(--sp-1);
 }
 
+/* the description lives inside the coordinate tile, between the icon
+   and the button, and follows the gift subtitle dashboard controls: it
+   keeps the section-subtitle class, so its size comes from the gift
+   subtitle scale. */
+.gift-coordinate-description {
+  text-align: center;
+  padding: 0 var(--sp-4);
+}
+
 /* on very narrow screens the single-line IBAN and beneficiary shrink
    instead of overflowing the tile */
 @media (width < 400px) {
@@ -2142,6 +2151,11 @@ dialog.modal-overlay:not([open]) .modal-box {
 
 .gift-flip-back {
   transform: rotateY(180deg);
+
+  /* no close button on the back: the whole face is the way back, so its
+     content sits centred and the cursor hints it is tappable. */
+  justify-content: center;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

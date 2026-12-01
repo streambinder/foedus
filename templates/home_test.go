@@ -63,9 +63,10 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 
 	out := render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("it"), "it", OGMeta{}))
 	// the single box flips on its vertical axis: the front holds the gift
-	// icon above the gift button, the back a labelled IBAN field, a
-	// labelled beneficiary field in Playfair Display, and Copia below
-	// that, styled like the Dona button
+	// icon, the description and the gift button, the back a labelled IBAN
+	// field, a labelled beneficiary field in Playfair Display, and Copia
+	// below that, styled like the Dona button. There is no close button:
+	// tapping the back face turns the tile back.
 	for _, want := range []string{
 		`id="coordinate-iban"`, "IT60X0542811101000000123456",
 		`class="gift-coordinate-owner"`, "Davide Pucci",
@@ -75,8 +76,9 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-front"`,
 		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-back"`,
 		`class="free-gift-image-placeholder"`, `width="150" height="150"`,
+		`class="section-subtitle gift-coordinate-description"`,
 		`class="gift-tile-btn gift-flip-toggle"`, `aria-expanded="false"`,
-		">Regalo</button>", ">Chiudi</button>",
+		">Regalo</button>",
 		`class="gift-tile-btn copy-btn"`,
 		`class="gift-coordinate-field"`, `class="gift-coordinate-label"`,
 		">IBAN</span>", ">Intestatario</span>",
@@ -84,6 +86,18 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("coordinate mode missing %q", want)
 		}
+	}
+	// the flip toggle button exists once only: the front Regalo button.
+	// The back face has no close button, so no second toggle button may
+	// render. (The class name also appears in the inline script, so the
+	// count scopes to the button markup.)
+	if n := strings.Count(out, `class="gift-tile-btn gift-flip-toggle"`); n != 1 {
+		t.Errorf("coordinate mode renders %d flip toggle buttons, want 1", n)
+	}
+	// the description lives inside the tile only: it must not also render
+	// as the section subtitle above the tile.
+	if n := strings.Count(out, "Nessuna idea? Ci pensiamo noi."); n != 1 {
+		t.Errorf("coordinate mode renders the description %d times, want 1", n)
 	}
 	if icon := strings.Index(out, `class="free-gift-image-placeholder"`); icon < 0 ||
 		strings.Index(out, `id="coordinate-iban"`) < icon {
