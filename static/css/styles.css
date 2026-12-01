@@ -482,6 +482,16 @@ html:has(.vp-section) body {
   cursor: grabbing;
 }
 
+.movable-accordion .accordion-header {
+  display: flex;
+  align-items: center;
+}
+
+.movable-accordion .accordion-header .accordion-button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .vp-venues {
   background: var(--home-page-bg, var(--ivory));
   overflow: hidden;

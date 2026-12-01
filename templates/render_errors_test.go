@@ -537,7 +537,62 @@ func TestRenderWriteErrorSweepsFine(t *testing.T) {
 		sweepComponentFine(t, "homepage label group", homepageLabelGroup("en", "Homepage", []string{"home.ceremony", "btn.buy"},
 			map[string]map[string]string{"en": {"home.ceremony": "The Rite"}},
 			map[string]string{"home.ceremony": "The Ceremony", "btn.buy": "Give"}))
+		// the dashboard-simplification building blocks: their error
+		// returns only execute when a write fails inside them, so sweep
+		// each directly, including both branches of the small toggles
+		overrides := map[string]map[string]string{"en": {"home.venues": "Venues"}, "it": {"home.venues": "Luoghi"}}
+		defaults := i18n.Defaults("en")
+		sweepComponentFine(t, "hidden label", hiddenLabel("home.venues", overrides))
+		sweepComponentFine(t, "hidden label empty", hiddenLabel("home.venues", nil))
+		sweepComponentFine(t, "hidden show size hidden", hiddenShowSize("venues_title", true, 150))
+		sweepComponentFine(t, "hidden show size shown", hiddenShowSize("venues_title", false, 100))
+		sweepComponentFine(t, "hidden effects texture", hiddenEffects("venues", false, true))
+		sweepComponentFine(t, "hidden effects dimming", hiddenEffects("venues", true, false))
+		sweepComponentFine(t, "section label row", sectionLabelRow("venues_title", "Venues title", false, 100, "home.venues", overrides, defaults))
+		sweepComponentFine(t, "label translation row", labelTranslationRow("home.venues", overrides, defaults))
+		sweepComponentFine(t, "settings accordion header", settingsAccordionHeader("settings-playlists", "Playlist Spotify", "", ""))
+		sweepComponentFine(t, "settings accordion header gated", settingsAccordionHeader("settings-places", "Places map", "", "Maps are disabled"))
+		sweepComponentFine(t, "movable accordion header", movableAccordionHeader("movable-venues", "Section Location", "", false))
+		sweepComponentFine(t, "movable accordion header draggable", movableAccordionHeader("movable-custom-5", "Section Extra", "", true))
+		sweepComponentFine(t, "movable accordion header grey", movableAccordionHeader("movable-soundtrack", "Section Soundtrack", "No playlist yet", false))
+		sweepComponentFine(t, "text display row", textDisplayRow("venues_title", "Venues title", false, 100))
+		sweepComponentFine(t, "text display row hidden", textDisplayRow("venues_title", "Venues title", true, 150))
+		sweepComponentFine(t, "effects checkboxes", effectsCheckboxes("venues", "Venues texture and dimming", false, false))
+		sweepComponentFine(t, "effects checkboxes on", effectsCheckboxes("venues", "Venues texture and dimming", true, true))
+		sweepComponentFine(t, "movable custom accordion", movableCustomAccordion(models.CustomSection{ID: 5, Position: 1, HeaderEn: "Extra", BodyEn: "More"}, 0, "en", translator))
+		sweepComponentFine(t, "movable custom accordion fallback", movableCustomAccordion(models.CustomSection{ID: 6, Position: 2}, 1, "en", translator))
 	}
+}
+
+// The dashboard sweeps render with the services disabled, so the settings
+// accordions stay gated and the movable accordions only take the grey
+// branches the fixtures happen to hit. Sweeping SettingsResults directly
+// with the services enabled, with everything greyed out, and in
+// coordinate gifts mode walks the error returns of those branches.
+func TestRenderSettingsWriteErrorSweeps(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.CustomSections = []models.CustomSection{
+		{ID: 7, Position: 2, HeaderIt: "Titolo", HeaderEn: "Title", SubtitleEn: "Sub", BodyEn: "Body", DesktopMediaID: 41, MobileMediaID: 42},
+		{ID: 8, Position: 3, HeaderEn: "Desktop only", DesktopMediaID: 43},
+		{ID: 9, Position: 4, HeaderEn: "Mobile only", MobileMediaID: 44},
+		{ID: 10, Position: 5, HeaderEn: "No media", BodyEn: "Text"},
+		{ID: 11, Position: 6, HeaderEn: "Body image", BodyMediaID: 45},
+	}
+	enabled := content
+	enabled.MapsEnabled = true
+	enabled.ChatEnabled = true
+	sweepComponent(t, "settings enabled", SettingsResults(settings, enabled, "csrf-token", "nonce", i18n.NewT("en"), "en"))
+
+	greySettings := settings
+	greySettings.SpotifyPlaylist = ""
+	greySettings.BankAccountIBAN = ""
+	greySettings.BankAccountHolder = ""
+	grey := SettingsContent{CustomSections: content.CustomSections, MapsEnabled: true, ChatEnabled: true}
+	sweepComponent(t, "settings grey", SettingsResults(greySettings, grey, "csrf-token", "nonce", i18n.NewT("en"), "en"))
+
+	coordinateSettings := settings
+	coordinateSettings.GiftsMode = "coordinate"
+	sweepComponent(t, "settings coordinate", SettingsResults(coordinateSettings, enabled, "csrf-token", "nonce", i18n.NewT("en"), "en"))
 }
 
 // A child component that fails must surface its error through the layout

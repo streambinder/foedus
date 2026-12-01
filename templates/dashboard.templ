@@ -259,29 +259,275 @@ func lowerFirst(s string) string {
 	return strings.ToLower(s[:1]) + s[1:]
 }
 
-// textDisplayRow renders one show/hide select plus size input for a
+
+// textDisplayRow renders one show/hide checkbox plus size input for a
 // built-in section text: field is the form field prefix, label the row
 // label, hidden and size the stored values. One component serves every
 // row of the panel instead of fourteen copies of the same markup.
 templ textDisplayRow(field string, label string, hidden bool, size int) {
 	<label>{ label }</label>
 	<div class="grid">
-		<select name={ field + "_show" } aria-label={ "Show the " + lowerFirst(label) }>
-			<option value="1" selected?={ !hidden }>Show</option>
-			<option value="0" selected?={ hidden }>Hide</option>
-		</select>
+		<label>
+			<input type="checkbox" name={ field + "_show" } value="1" checked?={ !hidden } aria-label={ "Show the " + lowerFirst(label) }/>
+			Show
+		</label>
 		<input type="number" name={ field + "_size" } min="50" max="200" step="5" value={ textSizeInputValue(size) } aria-label={ label + " size in percent" }/>
 	</div>
 }
 
-// effectsRow renders one texture and dimming on/off select for a built-in
-// section or the invitation letter.
-templ effectsRow(field string, id string, label string, off bool) {
+// effectsCheckboxes renders the two distinct texture and dimming
+// checkboxes for one surface: field is the surface prefix ("landing",
+// "venues", ...), label the row label, textureOff and dimmingOff the
+// stored values. A checked box means the effect renders.
+templ effectsCheckboxes(field string, label string, textureOff bool, dimmingOff bool) {
 	<label>{ label }</label>
-	<select name={ field } id={ id }>
-		<option value="on" selected?={ !off }>On</option>
-		<option value="off" selected?={ off }>Off</option>
-	</select>
+	<div class="grid">
+		<label>
+			<input type="checkbox" name={ field + "_texture" } value="on" checked?={ !textureOff }/>
+			Texture
+		</label>
+		<label>
+			<input type="checkbox" name={ field + "_dimming" } value="on" checked?={ !dimmingOff }/>
+			Dimming
+		</label>
+	</div>
+}
+
+// hiddenShowSize renders the stored show/hide and size values of one
+// text row as hidden inputs, so a disabled accordion never wipes them:
+// "1" means shown, "0" hidden, and the size is the stored percent.
+templ hiddenShowSize(field string, hidden bool, size int) {
+	if hidden {
+		<input type="hidden" name={ field + "_show" } value="0"/>
+	} else {
+		<input type="hidden" name={ field + "_show" } value="1"/>
+	}
+	<input type="hidden" name={ field + "_size" } value={ textSizeInputValue(size) }/>
+}
+
+// hiddenEffects renders the stored texture and dimming state of one
+// surface as hidden inputs: one "on" input per effect that renders,
+// nothing per effect that does not, so a disabled accordion keeps its
+// stored values.
+templ hiddenEffects(field string, textureOff bool, dimmingOff bool) {
+	if !textureOff {
+		<input type="hidden" name={ field + "_texture" } value="on"/>
+	}
+	if !dimmingOff {
+		<input type="hidden" name={ field + "_dimming" } value="on"/>
+	}
+}
+
+// hiddenLabel renders the stored override of one i18n key as hidden
+// inputs, one per language that has an override, so a disabled
+// accordion never wipes it.
+templ hiddenLabel(key string, overrides map[string]map[string]string) {
+	for _, lang := range []string{"en", "it"} {
+		if overrides[lang][key] != "" {
+			<input type="hidden" name={ "homepage_label_" + lang + "_" + key } value={ overrides[lang][key] }/>
+		}
+	}
+}
+
+// sectionLabelRow renders one label row of a section accordion: the
+// show/hide checkbox, the 50-200% size spinner, and the English and
+// Italian fields of one i18n key. field is the show/size field prefix,
+// key the i18n key.
+templ sectionLabelRow(field string, label string, hidden bool, size int, key string, overrides map[string]map[string]string, defaults map[string]string) {
+	@textDisplayRow(field, label, hidden, size)
+	<div class="grid">
+		<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaults[key] } value={ overrides["en"][key] } aria-label={ label + " in English" }/>
+		<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaults[key] } value={ overrides["it"][key] } aria-label={ label + " in Italian" }/>
+	</div>
+}
+
+// labelTranslationRow renders the English and Italian fields of one
+// i18n key with no show/hide or size columns, for labels that have no
+// stored visibility or size.
+templ labelTranslationRow(key string, overrides map[string]map[string]string, defaults map[string]string) {
+	<label>{ key }</label>
+	<div class="grid">
+		<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaults[key] } value={ overrides["en"][key] } aria-label={ key + " in English" }/>
+		<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaults[key] } value={ overrides["it"][key] } aria-label={ key + " in Italian" }/>
+	</div>
+}
+
+// gatedMessage returns the translated gate message when the service is
+// off, or "" when it is on.
+func gatedMessage(enabled bool, t i18n.T, key string) string {
+	if enabled {
+		return ""
+	}
+	return t(key)
+}
+
+// movableDisabledMessage returns the translated message for a
+// greyed-out built-in movable accordion, or "" when the section stays
+// enabled. Landing and venues never grey out; soundtrack needs a
+// playlist URL; places and honeymoon need the map key first, then at
+// least one place; registry needs the IBAN and the holder. A custom
+// section never greys out.
+func movableDisabledMessage(anchor string, mapsEnabled bool, settings models.Settings, places, honeymoon []models.Place, t i18n.T) string {
+	switch anchor {
+	case "#soundtrack":
+		if !hasSpotifyPlaylist(settings.SpotifyPlaylist) {
+			return t("dashboard.disabled_no_playlist")
+		}
+	case "#places":
+		if !mapsEnabled {
+			return t("dashboard.disabled_carto")
+		}
+		if len(places) == 0 {
+			return t("dashboard.disabled_no_places")
+		}
+	case "#honeymoon":
+		if !mapsEnabled {
+			return t("dashboard.disabled_carto")
+		}
+		if len(honeymoon) == 0 {
+			return t("dashboard.disabled_no_honeymoon")
+		}
+	case "#registry":
+		if strings.TrimSpace(settings.BankAccountIBAN) == "" || strings.TrimSpace(settings.BankAccountHolder) == "" {
+			return t("dashboard.disabled_no_bank")
+		}
+	}
+	return ""
+}
+
+// customSectionDashboardName returns the movable accordion name of a
+// custom section and whether it is the fallback name: its page title
+// in the dashboard language, then the other language, then the
+// fallback with its position.
+func customSectionDashboardName(section models.CustomSection, lang string, t i18n.T) (string, bool) {
+	if lang == "it" {
+		if section.HeaderIt != "" {
+			return section.HeaderIt, false
+		}
+		if section.HeaderEn != "" {
+			return section.HeaderEn, false
+		}
+	} else {
+		if section.HeaderEn != "" {
+			return section.HeaderEn, false
+		}
+		if section.HeaderIt != "" {
+			return section.HeaderIt, false
+		}
+	}
+	return t("dashboard.custom_section_fallback") + " " + strconv.Itoa(section.Position), true
+}
+
+// customSectionFallbackTitle returns the movable accordion title
+// without the position for a custom section named by the fallback, or
+// "" when the section has a title, so the drag can renumber it.
+func customSectionFallbackTitle(section models.CustomSection, lang string, t i18n.T) string {
+	if _, fallback := customSectionDashboardName(section, lang, t); fallback {
+		return t("dashboard.section_prefix") + " " + t("dashboard.custom_section_fallback")
+	}
+	return ""
+}
+
+// registrySectionName returns the registry section name for the gifts
+// mode: the coordinate name in coordinate mode, the standard name
+// otherwise.
+func registrySectionName(mode string, t i18n.T) string {
+	if mode == models.GiftsModeCoordinate {
+		return t("home.registry_coordinate")
+	}
+	return t("home.registry")
+}
+
+// settingsAccordionHeader renders the header button of a settings
+// accordion. A gated accordion carries no data-bs-toggle and shows the
+// disabled message next to the title, so it does not expand.
+templ settingsAccordionHeader(id, title, description, disabledMessage string) {
+	<h2 class="accordion-header" id={ id + "-heading" }>
+		if disabledMessage == "" {
+			<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target={ "#" + id + "-panel" } aria-expanded="false" aria-controls={ id + "-panel" }>
+				<span class="settings-section-title">{ title }</span>
+				<span class="settings-section-description">{ description }</span>
+			</button>
+		} else {
+			<button class="accordion-button collapsed" type="button" data-preserve-attr="class aria-expanded" aria-expanded="false" aria-controls={ id + "-panel" }>
+				<span class="settings-section-title">{ title }</span>
+				<span class="settings-section-description">{ description }</span>
+				<span class="settings-section-disabled">{ disabledMessage }</span>
+			</button>
+		}
+	</h2>
+}
+
+// movableAccordionHeader renders the header of a movable accordion:
+// the title, the optional disabled message, and the drag handle of a
+// custom section at the right end of the row. A greyed-out accordion
+// carries no data-bs-toggle and does not expand.
+templ movableAccordionHeader(id, title, disabledMessage string, draggable bool) {
+	<h2 class="accordion-header" id={ id + "-heading" }>
+		if disabledMessage == "" {
+			<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target={ "#" + id + "-panel" } aria-expanded="false" aria-controls={ id + "-panel" }>
+				<span class="settings-section-title">{ title }</span>
+			</button>
+		} else {
+			<button class="accordion-button collapsed" type="button" data-preserve-attr="class aria-expanded" aria-expanded="false" aria-controls={ id + "-panel" }>
+				<span class="settings-section-title">{ title }</span>
+				<span class="settings-section-disabled">{ disabledMessage }</span>
+			</button>
+		}
+		if draggable {
+			<span class="movable-accordion-drag-handle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder"></span>
+		}
+	</h2>
+}
+
+// movableCustomTitle returns the full movable accordion title of a
+// custom section: the section prefix plus its dashboard name.
+func movableCustomTitle(section models.CustomSection, lang string, t i18n.T) string {
+	name, _ := customSectionDashboardName(section, lang, t)
+	return t("dashboard.section_prefix") + " " + name
+}
+
+// movableCustomAccordion renders one movable custom section accordion:
+// the title and subtitle show/hide and size rows and the texture and
+// dimming checkboxes. The header, subtitle, body and images stay in the
+// settings card, so each field has exactly one home in the form.
+templ movableCustomAccordion(section models.CustomSection, idx int, lang string, t i18n.T) {
+	<div class="accordion dashboard-accordion movable-accordion" id={ "movable-custom-" + strconv.Itoa(section.ID) } data-custom-id={ strconv.Itoa(section.ID) } data-fallback-title={ customSectionFallbackTitle(section, lang, t) }>
+		<div class="accordion-item settings-section">
+			@movableAccordionHeader("movable-custom-" + strconv.Itoa(section.ID), movableCustomTitle(section, lang, t), "", true)
+			<div id={ "movable-custom-" + strconv.Itoa(section.ID) + "-panel" } class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key={ "movable-custom-" + strconv.Itoa(section.ID) } aria-labelledby={ "movable-custom-" + strconv.Itoa(section.ID) + "-heading" }>
+				<div class="accordion-body settings-section-body">
+					<label>Title</label>
+					<div class="grid">
+						<label>
+							<input type="checkbox" name={ fmt.Sprintf("custom_section_title_show_%d", idx) } value="1" checked?={ !section.TitleHidden } aria-label="Show the custom section title"/>
+							Show
+						</label>
+						<input type="number" name={ fmt.Sprintf("custom_section_title_size_%d", idx) } min="50" max="200" step="5" value={ textSizeInputValue(section.TitleSize) } aria-label="Custom section title size in percent"/>
+					</div>
+					<label>Subtitle</label>
+					<div class="grid">
+						<label>
+							<input type="checkbox" name={ fmt.Sprintf("custom_section_subtitle_show_%d", idx) } value="1" checked?={ !section.SubtitleHidden } aria-label="Show the custom section subtitle"/>
+							Show
+						</label>
+						<input type="number" name={ fmt.Sprintf("custom_section_subtitle_size_%d", idx) } min="50" max="200" step="5" value={ textSizeInputValue(section.SubtitleSize) } aria-label="Custom section subtitle size in percent"/>
+					</div>
+					<label>Texture and dimming</label>
+					<div class="grid">
+						<label>
+							<input type="checkbox" name={ fmt.Sprintf("custom_section_texture_%d", idx) } value="on" checked?={ !section.TextureOff }/>
+							Texture
+						</label>
+						<label>
+							<input type="checkbox" name={ fmt.Sprintf("custom_section_dimming_%d", idx) } value="on" checked?={ !section.DimmingOff }/>
+							Dimming
+						</label>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
 }
 
 // find invitation code for a guest by their invitation_id
@@ -821,6 +1067,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 	<div id="settings-results">
 		<h2>{ t("dashboard.details") }</h2>
 		<form class="dashboard-settings-form" method="POST" action="/dashboard/settings">
+			<div class="dashboard-group dashboard-settings">
 			<input type="hidden" name="_csrf" value={ csrfToken }/>
 			<label>{ t("label.spouses") }</label>
 			<div class="grid">
@@ -894,11 +1141,6 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 				<input type="text" name="bank_account_iban" value={ settings.BankAccountIBAN } placeholder={ t("placeholder.bank_account_iban") }/>
 				<input type="text" name="bank_account_holder" value={ settings.BankAccountHolder } placeholder={ t("placeholder.bank_account_holder") }/>
 			</div>
-			<label for="gifts-mode">Gifts section mode</label>
-			<select name="gifts_mode" id="gifts-mode">
-				<option value="standard" selected?={ settings.GiftsMode == "standard" || settings.GiftsMode == "" }>Standard</option>
-				<option value="coordinate" selected?={ settings.GiftsMode == "coordinate" }>Coordinate</option>
-			</select>
 			<!-- share preview image (og:image) -->
 			<label>Share Preview Image</label>
 			<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">Image shown when sharing the website link on WhatsApp and social media. Defaults to the built-in share preview graphic.</p>
@@ -914,263 +1156,9 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 					<button type="button" id="share-preview-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
 				}
 			</div>
-			<div class="accordion dashboard-accordion hero-gallery-accordion">
-				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-homepage-backgrounds-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-homepage-backgrounds-panel" aria-expanded="false" aria-controls="settings-homepage-backgrounds-panel">
-							<span class="settings-section-title">Homepage Landing Backgrounds</span>
-							<span class="settings-section-description">Upload image pairs for the landing section. One set is picked at random on each homepage load.</span>
-						</button>
-					</h2>
-					<div id="settings-homepage-backgrounds-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-homepage-backgrounds" aria-labelledby="settings-homepage-backgrounds-heading">
-						<div class="accordion-body settings-section-body">
-							<p class="muted">Use one horizontal image for desktop and one vertical image for mobile for the same photo or moment. If only one side is uploaded, it falls back to the available image.</p>
-							<label for="hero-text-anchor">First-section text position</label>
-							<select name="hero_text_anchor" id="hero-text-anchor">
-								<option value="top" selected?={ settings.HeroTextAnchor == "top" }>Top</option>
-								<option value="center" selected?={ settings.HeroTextAnchor == "center" }>Center</option>
-								<option value="bottom" selected?={ settings.HeroTextAnchor == "bottom" || settings.HeroTextAnchor == "" }>Bottom</option>
-							</select>
-							<input type="hidden" name="homepage_hero_background_count" id="homepage-hero-background-count" value={ strconv.Itoa(len(content.HeroBackgrounds)) }/>
-							<div id="homepage-hero-backgrounds-container">
-								if len(content.HeroBackgrounds) > 0 {
-									for idx, bg := range content.HeroBackgrounds {
-										<div class="hero-background-card">
-											<div class="hero-background-card-header">
-												<span class="hero-background-number">{ strconv.Itoa(idx + 1) }</span>
-												<button type="button" class="hero-background-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeHomepageHeroBackground ? window.removeHomepageHeroBackground(this) : false">&times;</button>
-											</div>
-											<div class="grid hero-background-grid">
-												<div>
-													<label>Desktop / horizontal</label>
-													<div class="managed-image-field">
-														<input
-															type="file"
-															accept="image/*"
-															class="managed-image-file"
-															data-target-input={ "homepage-hero-background-desktop-data-" + strconv.Itoa(idx) }
-															data-preview-target={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) }
-															data-media-id-input={ "homepage-hero-background-desktop-media-id-" + strconv.Itoa(idx) }
-															data-format="image/jpeg"
-															data-quality="0.78"
-															data-max-width="1600"
-															data-max-height="900"
-															data-max-bytes="262144"
-														/>
-														<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_desktop_%d", idx) } id={ "homepage-hero-background-desktop-data-" + strconv.Itoa(idx) } class="hero-background-image-hidden"/>
-														<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_desktop_media_id_%d", idx) } id={ "homepage-hero-background-desktop-media-id-" + strconv.Itoa(idx) } class="hero-background-media-id-hidden" value={ mediaIDValue(bg.DesktopMediaID) }/>
-														if bg.DesktopMediaID > 0 {
-															<img class="hero-background-preview dashboard-lazy-image" id={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) } data-src={ publicImageURL(bg.DesktopMediaID) } loading="lazy" decoding="async" alt="desktop background preview"/>
-														} else {
-															<img class="hero-background-preview" id={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) } style="display:none" alt="desktop background preview"/>
-														}
-													</div>
-												</div>
-												<div>
-													<label>Mobile / vertical</label>
-													<div class="managed-image-field">
-														<input
-															type="file"
-															accept="image/*"
-															class="managed-image-file"
-															data-target-input={ "homepage-hero-background-mobile-data-" + strconv.Itoa(idx) }
-															data-preview-target={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) }
-															data-media-id-input={ "homepage-hero-background-mobile-media-id-" + strconv.Itoa(idx) }
-															data-format="image/jpeg"
-															data-quality="0.78"
-															data-max-width="1080"
-															data-max-height="1440"
-															data-max-bytes="196608"
-														/>
-														<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_mobile_%d", idx) } id={ "homepage-hero-background-mobile-data-" + strconv.Itoa(idx) } class="hero-background-image-hidden"/>
-														<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_mobile_media_id_%d", idx) } id={ "homepage-hero-background-mobile-media-id-" + strconv.Itoa(idx) } class="hero-background-media-id-hidden" value={ mediaIDValue(bg.MobileMediaID) }/>
-														if bg.MobileMediaID > 0 {
-															<img class="hero-background-preview hero-background-preview-portrait dashboard-lazy-image" id={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) } data-src={ publicImageURL(bg.MobileMediaID) } loading="lazy" decoding="async" alt="mobile background preview"/>
-														} else {
-															<img class="hero-background-preview hero-background-preview-portrait" id={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) } style="display:none" alt="mobile background preview"/>
-														}
-													</div>
-												</div>
-											</div>
-										</div>
-									}
-									}
-								</div>
-							<button type="button" id="add-homepage-hero-background-btn" class="add-entry-btn" onclick="return window.addHomepageHeroBackground ? window.addHomepageHeroBackground() : false">+ Add background set</button>
-							<template id="homepage-hero-background-card-template">
-								<div class="hero-background-card">
-									<div class="hero-background-card-header">
-										<span class="hero-background-number">1</span>
-										<button type="button" class="hero-background-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeHomepageHeroBackground ? window.removeHomepageHeroBackground(this) : false">&times;</button>
-									</div>
-									<div class="grid hero-background-grid">
-										<div>
-											<label>Desktop / horizontal</label>
-											<div class="managed-image-field">
-												<input
-													type="file"
-													accept="image/*"
-													class="managed-image-file"
-													data-target-input="homepage-hero-background-desktop-data-__INDEX__"
-													data-preview-target="homepage-hero-background-desktop-preview-__INDEX__"
-													data-media-id-input="homepage-hero-background-desktop-media-id-__INDEX__"
-													data-format="image/jpeg"
-													data-quality="0.78"
-													data-max-width="1600"
-													data-max-height="900"
-													data-max-bytes="262144"
-												/>
-												<input type="hidden" name="homepage_hero_background_desktop___INDEX__" id="homepage-hero-background-desktop-data-__INDEX__" class="hero-background-image-hidden"/>
-												<input type="hidden" name="homepage_hero_background_desktop_media_id___INDEX__" id="homepage-hero-background-desktop-media-id-__INDEX__" class="hero-background-media-id-hidden"/>
-												<img class="hero-background-preview" id="homepage-hero-background-desktop-preview-__INDEX__" style="display:none" alt="desktop background preview"/>
-											</div>
-										</div>
-										<div>
-											<label>Mobile / vertical</label>
-											<div class="managed-image-field">
-												<input
-													type="file"
-													accept="image/*"
-													class="managed-image-file"
-													data-target-input="homepage-hero-background-mobile-data-__INDEX__"
-													data-preview-target="homepage-hero-background-mobile-preview-__INDEX__"
-													data-media-id-input="homepage-hero-background-mobile-media-id-__INDEX__"
-													data-format="image/jpeg"
-													data-quality="0.78"
-													data-max-width="1080"
-													data-max-height="1440"
-													data-max-bytes="196608"
-												/>
-												<input type="hidden" name="homepage_hero_background_mobile___INDEX__" id="homepage-hero-background-mobile-data-__INDEX__" class="hero-background-image-hidden"/>
-												<input type="hidden" name="homepage_hero_background_mobile_media_id___INDEX__" id="homepage-hero-background-mobile-media-id-__INDEX__" class="hero-background-media-id-hidden"/>
-												<img class="hero-background-preview hero-background-preview-portrait" id="homepage-hero-background-mobile-preview-__INDEX__" style="display:none" alt="mobile background preview"/>
-											</div>
-										</div>
-									</div>
-								</div>
-							</template>
-							<script nonce={ nonce }>
-								(function () {
-									function getHeroBackgroundsContainer() {
-										return document.getElementById("homepage-hero-backgrounds-container");
-									}
-
-									function reindexHeroBackgrounds() {
-										var container = getHeroBackgroundsContainer();
-										var countInput = document.getElementById("homepage-hero-background-count");
-										if (!container || !countInput) return;
-										var cards = container.querySelectorAll(".hero-background-card");
-										cards.forEach(function (card, idx) {
-											var number = card.querySelector(".hero-background-number");
-											if (number) number.textContent = idx + 1;
-
-											var desktopFile = card.querySelector('.managed-image-file[data-target-input^="homepage-hero-background-desktop-data-"]');
-											var desktopHidden = card.querySelector('.hero-background-image-hidden[id^="homepage-hero-background-desktop-data-"]');
-											var desktopMediaId = card.querySelector('.hero-background-media-id-hidden[id^="homepage-hero-background-desktop-media-id-"]');
-											var desktopPreview = card.querySelector('.hero-background-preview[id^="homepage-hero-background-desktop-preview-"]');
-											if (desktopFile && desktopHidden && desktopMediaId && desktopPreview) {
-												desktopFile.dataset.targetInput = "homepage-hero-background-desktop-data-" + idx;
-												desktopFile.dataset.previewTarget = "homepage-hero-background-desktop-preview-" + idx;
-												desktopFile.dataset.mediaIdInput = "homepage-hero-background-desktop-media-id-" + idx;
-												desktopHidden.name = "homepage_hero_background_desktop_" + idx;
-												desktopHidden.id = "homepage-hero-background-desktop-data-" + idx;
-												desktopMediaId.name = "homepage_hero_background_desktop_media_id_" + idx;
-												desktopMediaId.id = "homepage-hero-background-desktop-media-id-" + idx;
-												desktopPreview.id = "homepage-hero-background-desktop-preview-" + idx;
-											}
-
-											var mobileFile = card.querySelector('.managed-image-file[data-target-input^="homepage-hero-background-mobile-data-"]');
-											var mobileHidden = card.querySelector('.hero-background-image-hidden[id^="homepage-hero-background-mobile-data-"]');
-											var mobileMediaId = card.querySelector('.hero-background-media-id-hidden[id^="homepage-hero-background-mobile-media-id-"]');
-											var mobilePreview = card.querySelector('.hero-background-preview[id^="homepage-hero-background-mobile-preview-"]');
-											if (mobileFile && mobileHidden && mobileMediaId && mobilePreview) {
-												mobileFile.dataset.targetInput = "homepage-hero-background-mobile-data-" + idx;
-												mobileFile.dataset.previewTarget = "homepage-hero-background-mobile-preview-" + idx;
-												mobileFile.dataset.mediaIdInput = "homepage-hero-background-mobile-media-id-" + idx;
-												mobileHidden.name = "homepage_hero_background_mobile_" + idx;
-												mobileHidden.id = "homepage-hero-background-mobile-data-" + idx;
-												mobileMediaId.name = "homepage_hero_background_mobile_media_id_" + idx;
-												mobileMediaId.id = "homepage-hero-background-mobile-media-id-" + idx;
-												mobilePreview.id = "homepage-hero-background-mobile-preview-" + idx;
-											}
-										});
-										countInput.value = cards.length;
-									}
-
-									window.addHomepageHeroBackground = function () {
-										var container = getHeroBackgroundsContainer();
-										var template = document.getElementById("homepage-hero-background-card-template");
-										if (!container || !template) return false;
-										var idx = container.querySelectorAll(".hero-background-card").length;
-										var html = template.innerHTML.replaceAll("__INDEX__", String(idx));
-										container.insertAdjacentHTML("beforeend", html);
-										var card = container.lastElementChild;
-										reindexHeroBackgrounds();
-										if (card && window.initDashboardImageResizers) {
-											window.initDashboardImageResizers(card);
-										}
-										return false;
-									};
-
-									window.removeHomepageHeroBackground = function (button) {
-										var card = button && button.closest ? button.closest(".hero-background-card") : null;
-										if (!card) return false;
-										card.remove();
-										reindexHeroBackgrounds();
-										return false;
-									};
-
-									reindexHeroBackgrounds();
-								})();
-							</script>
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="accordion dashboard-accordion text-display-accordion">
-				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-section-text-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-section-text-panel" aria-expanded="false" aria-controls="settings-section-text-panel">
-							<span class="settings-section-title">Section Text &amp; Effects</span>
-							<span class="settings-section-description">Show or hide the built-in texts of every homepage section and change their size, and switch off the texture and dimming of each section and of the invitation letter.</span>
-						</button>
-					</h2>
-					<div id="settings-section-text-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-section-text" aria-labelledby="settings-section-text-heading">
-						<div class="accordion-body settings-section-body">
-							<p class="muted">Sizes are a percent of the default text size. The date hides the day and the time hides the hour separately, so the hour can be removed from the landing section while the date stays.</p>
-							@textDisplayRow("hero_kicker", "Landing label", settings.HeroKickerHidden, settings.HeroKickerSize)
-							@textDisplayRow("hero_names", "Couple names", settings.HeroNamesHidden, settings.HeroNamesSize)
-							@textDisplayRow("hero_date", "Date", settings.HeroDateHidden, settings.HeroDateSize)
-							@textDisplayRow("hero_time", "Time", settings.HeroTimeHidden, settings.HeroTimeSize)
-							@textDisplayRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize)
-							@textDisplayRow("gift_subtitle", "Gift subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize)
-							@textDisplayRow("venues_title", "Venues title", settings.VenuesTitleHidden, settings.VenuesTitleSize)
-							@textDisplayRow("venues_subtitle", "Venues subtitle", settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize)
-							@textDisplayRow("soundtrack_title", "Soundtrack title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize)
-							@textDisplayRow("soundtrack_subtitle", "Soundtrack subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize)
-							@textDisplayRow("places_title", "Places title", settings.PlacesTitleHidden, settings.PlacesTitleSize)
-							@textDisplayRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize)
-							@textDisplayRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize)
-							@textDisplayRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize)
-							@effectsRow("landing_effects", "landing-effects", "Landing texture and dimming", settings.LandingTextureOff && settings.LandingDimmingOff)
-							@effectsRow("registry_effects", "registry-effects", "Gift section texture and dimming", settings.RegistryTextureOff && settings.RegistryDimmingOff)
-							@effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", settings.VenuesTextureOff && settings.VenuesDimmingOff)
-							@effectsRow("soundtrack_effects", "soundtrack-effects", "Soundtrack texture and dimming", settings.SoundtrackTextureOff && settings.SoundtrackDimmingOff)
-							@effectsRow("places_effects", "places-effects", "Places texture and dimming", settings.PlacesTextureOff && settings.PlacesDimmingOff)
-							@effectsRow("honeymoon_effects", "honeymoon-effects", "Honeymoon texture and dimming", settings.HoneymoonTextureOff && settings.HoneymoonDimmingOff)
-							@effectsRow("letter_effects", "letter-effects", "Invitation letter texture and dimming", settings.LetterTextureOff && settings.LetterDimmingOff)
-						</div>
-					</div>
-				</div>
-			</div>
 			<div class="accordion dashboard-accordion custom-sections-accordion">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-custom-sections-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-custom-sections-panel" aria-expanded="false" aria-controls="settings-custom-sections-panel">
-							<span class="settings-section-title">Custom Sections</span>
-							<span class="settings-section-description">Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections.</span>
-						</button>
-					</h2>
+					@settingsAccordionHeader("settings-custom-sections", t("dashboard.settings_custom_sections"), "Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections.", "")
 					<div id="settings-custom-sections-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-custom-sections" aria-labelledby="settings-custom-sections-heading">
 						<div class="accordion-body settings-section-body">
 							<p class="muted">Positions count every homepage section, with the landing section at position 1. A section needs a header and a body text, a background image, or a body image. Sections never replace the built-in ones.</p>
@@ -1178,15 +1166,12 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 							<div id="custom-sections-container">
 								if len(content.CustomSections) > 0 {
 									for idx, section := range content.CustomSections {
-										<div class="custom-section-card">
+										<div class="custom-section-card" data-custom-id={ strconv.Itoa(section.ID) }>
 											<div class="custom-section-card-header">
 												<span class="custom-section-number">{ strconv.Itoa(idx + 1) }</span>
 												<button type="button" class="custom-section-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeCustomSection ? window.removeCustomSection(this) : false">&times;</button>
 											</div>
-											<div>
-												<label>Position</label>
-												<input type="number" name={ fmt.Sprintf("custom_section_position_%d", idx) } class="custom-section-position" data-field="position" min="1" value={ strconv.Itoa(section.Position) }/>
-											</div>
+											<input type="hidden" name={ fmt.Sprintf("custom_section_position_%d", idx) } class="custom-section-position" data-field="position" value={ strconv.Itoa(section.Position) }/>
 											<div class="grid custom-section-grid">
 												<div>
 													<label>Header (Italian)</label>
@@ -1211,35 +1196,6 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 												<div>
 													<label>Body (English)</label>
 													<textarea name={ fmt.Sprintf("custom_section_body_en_%d", idx) } class="custom-section-text" data-field="body_en" rows="3">{ section.BodyEn }</textarea>
-												</div>
-											</div>
-											<div class="grid">
-												<div>
-													<label>Title display</label>
-													<div class="grid">
-														<select name={ fmt.Sprintf("custom_section_title_show_%d", idx) } class="custom-section-text" data-field="title_show" aria-label="Show the custom section title">
-															<option value="1" selected?={ !section.TitleHidden }>Show</option>
-															<option value="0" selected?={ section.TitleHidden }>Hide</option>
-														</select>
-														<input type="number" name={ fmt.Sprintf("custom_section_title_size_%d", idx) } class="custom-section-text" data-field="title_size" min="50" max="200" step="5" value={ textSizeInputValue(section.TitleSize) } aria-label="Custom section title size in percent"/>
-													</div>
-												</div>
-												<div>
-													<label>Subtitle display</label>
-													<div class="grid">
-														<select name={ fmt.Sprintf("custom_section_subtitle_show_%d", idx) } class="custom-section-text" data-field="subtitle_show" aria-label="Show the custom section subtitle">
-															<option value="1" selected?={ !section.SubtitleHidden }>Show</option>
-															<option value="0" selected?={ section.SubtitleHidden }>Hide</option>
-														</select>
-														<input type="number" name={ fmt.Sprintf("custom_section_subtitle_size_%d", idx) } class="custom-section-text" data-field="subtitle_size" min="50" max="200" step="5" value={ textSizeInputValue(section.SubtitleSize) } aria-label="Custom section subtitle size in percent"/>
-													</div>
-												</div>
-												<div>
-													<label>Texture and dimming</label>
-													<select name={ fmt.Sprintf("custom_section_effects_%d", idx) } class="custom-section-text" data-field="effects" aria-label="Custom section texture and dimming">
-														<option value="on" selected?={ !(section.TextureOff && section.DimmingOff) }>On</option>
-														<option value="off" selected?={ section.TextureOff && section.DimmingOff }>Off</option>
-													</select>
 												</div>
 											</div>
 											<div class="grid hero-background-grid">
@@ -1331,10 +1287,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 										<span class="custom-section-number">1</span>
 										<button type="button" class="custom-section-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeCustomSection ? window.removeCustomSection(this) : false">&times;</button>
 									</div>
-									<div>
-										<label>Position</label>
-										<input type="number" name="custom_section_position___INDEX__" class="custom-section-position" data-field="position" min="1"/>
-									</div>
+									<input type="hidden" name="custom_section_position___INDEX__" class="custom-section-position" data-field="position"/>
 									<div class="grid custom-section-grid">
 										<div>
 											<label>Header (Italian)</label>
@@ -1359,35 +1312,6 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 										<div>
 											<label>Body (English)</label>
 											<textarea name="custom_section_body_en___INDEX__" class="custom-section-text" data-field="body_en" rows="3"></textarea>
-										</div>
-									</div>
-									<div class="grid">
-										<div>
-											<label>Title display</label>
-											<div class="grid">
-												<select name="custom_section_title_show___INDEX__" class="custom-section-text" data-field="title_show" aria-label="Show the custom section title">
-													<option value="1" selected>Show</option>
-													<option value="0">Hide</option>
-												</select>
-												<input type="number" name="custom_section_title_size___INDEX__" class="custom-section-text" data-field="title_size" min="50" max="200" step="5" value="100" aria-label="Custom section title size in percent"/>
-											</div>
-										</div>
-										<div>
-											<label>Subtitle display</label>
-											<div class="grid">
-												<select name="custom_section_subtitle_show___INDEX__" class="custom-section-text" data-field="subtitle_show" aria-label="Show the custom section subtitle">
-													<option value="1" selected>Show</option>
-													<option value="0">Hide</option>
-												</select>
-												<input type="number" name="custom_section_subtitle_size___INDEX__" class="custom-section-text" data-field="subtitle_size" min="50" max="200" step="5" value="100" aria-label="Custom section subtitle size in percent"/>
-											</div>
-										</div>
-										<div>
-											<label>Texture and dimming</label>
-											<select name="custom_section_effects___INDEX__" class="custom-section-text" data-field="effects" aria-label="Custom section texture and dimming">
-												<option value="on" selected>On</option>
-												<option value="off">Off</option>
-											</select>
 										</div>
 									</div>
 									<div class="grid hero-background-grid">
@@ -1477,6 +1401,11 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 												el.name = "custom_section_" + el.dataset.field + "_" + idx;
 											});
 
+										var positionInput = card.querySelector('[data-field="position"]');
+										if (positionInput && positionInput.value === "") {
+											positionInput.value = movableLastPosition();
+										}
+
 											var desktopFile = card.querySelector('.managed-image-file[data-target-input^="custom-section-desktop-data-"]');
 											var desktopHidden = card.querySelector('.custom-section-image-hidden[id^="custom-section-desktop-data-"]');
 											var desktopMediaId = card.querySelector('.custom-section-media-id-hidden[id^="custom-section-desktop-media-id-"]');
@@ -1525,6 +1454,19 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 										countInput.value = cards.length;
 									}
 
+									// movableLastPosition is the position after the last rendered
+									// built-in: a new custom section starts there until the admin
+									// drags it.
+									function movableLastPosition() {
+										var list = document.getElementById("movable-accordions");
+										if (!list) return 1;
+										var rendered = 0;
+										list.querySelectorAll(".movable-accordion[data-builtin]").forEach(function (item) {
+											if (item.querySelector(".accordion-button[data-bs-toggle]")) rendered++;
+										});
+										return rendered + 1;
+									}
+
 									window.addCustomSection = function () {
 										var container = getCustomSectionsContainer();
 										var template = document.getElementById("custom-section-card-template");
@@ -1555,289 +1497,216 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 					</div>
 				</div>
 			</div>
-			<div class="accordion dashboard-accordion" id="dashboard-settings-accordion">
+			<div class="accordion dashboard-accordion" id="settings-honeymoon">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-appearance-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-appearance-panel" aria-expanded="false" aria-controls="settings-appearance-panel">
-							<span class="settings-section-title">{ t("dashboard.appearance") }</span>
-							<span class="settings-section-description">{ t("dashboard.appearance_description") }</span>
-						</button>
-					</h2>
-					<div id="settings-appearance-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-appearance" aria-labelledby="settings-appearance-heading">
-						<div class="accordion-body settings-section-body">
-							<div class="appearance-color-field">
-								<label for="envelope-color">{ t("label.envelope_color") }</label>
-								<input type="color" id="envelope-color" name="envelope_color" value={ appearanceColorOrDefault(settings.EnvelopeColor, models.DefaultEnvelopeColor) } data-hex-target="envelope-color-hex"/>
-								<span class="color-hex" id="envelope-color-hex">{ appearanceColorOrDefault(settings.EnvelopeColor, models.DefaultEnvelopeColor) }</span>
-								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="envelope-color" data-default-color={ models.DefaultEnvelopeColor }>{ t("btn.reset_default") }</button>
-							</div>
-							<p class="muted">{ t("appearance.envelope_color_description") }</p>
-							<label>{ t("label.stamp") }</label>
-							<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.stamp_description") }</p>
-							<div class="venue-image-row">
-								<input type="file" id="stamp-file" accept="image/*" class="venue-file-input"/>
-								<input type="hidden" name="stamp_image" id="stamp-image-data"/>
-								<input type="hidden" name="stamp_media_id" id="stamp-media-id" value={ mediaIDValue(settings.StampMediaID) }/>
-								if settings.StampMediaID > 0 {
-									<img class="venue-image-preview" id="stamp-preview" src={ publicImageURL(settings.StampMediaID) } loading="lazy" decoding="async" alt="envelope stamp"/>
-									<button type="button" id="stamp-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
-								} else {
-									<img class="venue-image-preview" id="stamp-preview" style="display:none" alt="envelope stamp"/>
-									<button type="button" id="stamp-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
-								}
-							</div>
-							<div class="appearance-color-field">
-								<label for="page-bg-color">{ t("label.page_bg_color") }</label>
-								<input type="color" id="page-bg-color" name="page_bg_color" value={ appearanceColorOrDefault(settings.PageBgColor, models.DefaultPageBgColor) } data-hex-target="page-bg-color-hex"/>
-								<span class="color-hex" id="page-bg-color-hex">{ appearanceColorOrDefault(settings.PageBgColor, models.DefaultPageBgColor) }</span>
-								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="page-bg-color" data-default-color={ models.DefaultPageBgColor }>{ t("btn.reset_default") }</button>
-							</div>
-							<p class="muted">{ t("appearance.page_bg_color_description") }</p>
-							<div class="appearance-color-field">
-								<label for="home-bg-color">{ t("label.home_bg_color") }</label>
-								<input type="color" id="home-bg-color" name="home_bg_color" value={ appearanceColorOrDefault(settings.HomeBgColor, models.DefaultHomeBgColor) } data-hex-target="home-bg-color-hex"/>
-								<span class="color-hex" id="home-bg-color-hex">{ appearanceColorOrDefault(settings.HomeBgColor, models.DefaultHomeBgColor) }</span>
-								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="home-bg-color" data-default-color={ models.DefaultHomeBgColor }>{ t("btn.reset_default") }</button>
-							</div>
-							<p class="muted">{ t("appearance.home_bg_color_description") }</p>
-							<label>{ t("label.flora_bl") }</label>
-							<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.flora_description") }</p>
-							<div class="venue-image-row">
-								<input type="file" id="flora-bl-file" accept="image/*" class="venue-file-input"/>
-								<input type="hidden" name="flora_bl_image" id="flora-bl-image-data"/>
-								<input type="hidden" name="flora_bl_media_id" id="flora-bl-media-id" value={ mediaIDValue(settings.FloraBlMediaID) }/>
-								if settings.FloraBlMediaID > 0 {
-									<img class="venue-image-preview flora-image-preview flora-image-preview-bl" id="flora-bl-preview" src={ publicImageURL(settings.FloraBlMediaID) } loading="lazy" decoding="async" alt="flora bottom-left"/>
-									<button type="button" id="flora-bl-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
-								} else {
-									<img class="venue-image-preview flora-image-preview flora-image-preview-bl" id="flora-bl-preview" style="display:none" alt="flora bottom-left"/>
-									<button type="button" id="flora-bl-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
-								}
-							</div>
-							<label>{ t("label.flora_tr") }</label>
-							<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.flora_description") }</p>
-							<div class="venue-image-row">
-								<input type="file" id="flora-tr-file" accept="image/*" class="venue-file-input"/>
-								<input type="hidden" name="flora_tr_image" id="flora-tr-image-data"/>
-								<input type="hidden" name="flora_tr_media_id" id="flora-tr-media-id" value={ mediaIDValue(settings.FloraTrMediaID) }/>
-								if settings.FloraTrMediaID > 0 {
-									<img class="venue-image-preview flora-image-preview flora-image-preview-tr" id="flora-tr-preview" src={ publicImageURL(settings.FloraTrMediaID) } loading="lazy" decoding="async" alt="flora top-right"/>
-									<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
-								} else {
-									<img class="venue-image-preview flora-image-preview flora-image-preview-tr" id="flora-tr-preview" style="display:none" alt="flora top-right"/>
-									<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
-								}
-							</div>
-						</div>
-					</div>
-				</div>
-				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-playlists-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-playlists-panel" aria-expanded="false" aria-controls="settings-playlists-panel">
-							<span class="settings-section-title">{ t("dashboard.playlists") }</span>
-							<span class="settings-section-description">{ t("dashboard.playlists_description") }</span>
-						</button>
-					</h2>
-					<div id="settings-playlists-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-playlists" aria-labelledby="settings-playlists-heading">
-						<div class="accordion-body settings-section-body">
-							<div class="spotify-playlist-field">
-								<label for="spotify-playlist">{ t("label.playlist_url") }</label>
-								<input id="spotify-playlist" type="text" name="spotify_playlist" value={ settings.SpotifyPlaylist } placeholder={ t("placeholder.playlist_url") }/>
-							</div>
-						</div>
-					</div>
-				</div>
-				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-places-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-places-panel" aria-expanded="false" aria-controls="settings-places-panel">
-							<span class="settings-section-title">{ t("dashboard.places") }</span>
-							<span class="settings-section-description">{ t("dashboard.places_description") }</span>
-						</button>
-					</h2>
-					<div id="settings-places-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-places" aria-labelledby="settings-places-heading">
-						<div class="accordion-body settings-section-body">
-							<div id="places-container">
-								if len(content.Places) > 0 {
-									for idx, place := range content.Places {
-										<div class="place-card" data-index={ strconv.Itoa(idx) }>
-											<div class="place-card-header">
-												<div class="place-card-meta">
-													<span class="place-number">{ strconv.Itoa(idx + 1) }</span>
-													if place.Lat != 0 || place.Lng != 0 {
-														<div class="place-coords">
-															<span class="place-coords-check">&#10003;</span>
-															<code>{ fmt.Sprintf("%.4f, %.4f", place.Lat, place.Lng) }</code>
-														</div>
-													}
-												</div>
-												<div class="place-card-actions">
-													<button type="button" class="place-move-up" aria-label="Move up">&uarr;</button>
-													<button type="button" class="place-move-down" aria-label="Move down">&darr;</button>
-													<button type="button" class="place-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
-												</div>
-											</div>
-											<div class="grid">
-												<div>
-													<label>{ t("label.place_label") }</label>
-													<input type="text" name={ fmt.Sprintf("place_label_%d", idx) } value={ place.Label } placeholder={ t("placeholder.place_label") }/>
-												</div>
-												<div>
-													<label>{ t("label.place_date") }</label>
-													<input type="date" name={ fmt.Sprintf("place_date_%d", idx) } value={ place.Date }/>
-												</div>
-											</div>
-											<div class="grid">
-												<div style="position:relative">
-													<label>{ t("label.place_address") }</label>
-													<input type="text" class="place-location-input" value={ locationDisplay(place.Name, place.Address) } autocomplete="off" placeholder={ t("placeholder.place_address") }/>
-													<div class="autocomplete-dropdown place-dropdown" data-no-results-label={ t("dashboard.no_place_found") } data-searching-label={ t("dashboard.searching") }></div>
-													<input type="hidden" name={ fmt.Sprintf("place_name_%d", idx) } class="place-name-hidden" value={ place.Name }/>
-													<input type="hidden" name={ fmt.Sprintf("place_address_%d", idx) } class="place-address-hidden" value={ place.Address }/>
-													<input type="hidden" name={ fmt.Sprintf("place_lat_%d", idx) } class="place-lat-hidden" value={ coordValue(place.Lat) }/>
-													<input type="hidden" name={ fmt.Sprintf("place_lng_%d", idx) } class="place-lng-hidden" value={ coordValue(place.Lng) }/>
-												</div>
-												<div>
-													<label>{ t("label.place_image") }</label>
-													<div class="managed-image-field">
-														<input
-															type="file"
-															accept="image/*"
-															class="managed-image-file"
-															data-target-input={ fmt.Sprintf("place-image-data-%d", idx) }
-															data-preview-target={ fmt.Sprintf("place-image-preview-%d", idx) }
-															data-media-id-input={ fmt.Sprintf("place-image-media-id-%d", idx) }
-															data-format="image/jpeg"
-															data-quality="0.88"
-															data-max-width="1200"
-															data-max-height="1200"
-															data-max-bytes="524288"
-														/>
-														<input type="hidden" name={ fmt.Sprintf("place_image_%d", idx) } id={ fmt.Sprintf("place-image-data-%d", idx) } class="place-image-hidden"/>
-														<input type="hidden" name={ fmt.Sprintf("place_media_id_%d", idx) } id={ fmt.Sprintf("place-media-id-%d", idx) } class="place-media-id-hidden" value={ mediaIDValue(place.MediaID) }/>
-														if place.MediaID > 0 {
-															<img
-																class="venue-image-preview place-image-preview dashboard-lazy-image"
-																id={ fmt.Sprintf("place-image-preview-%d", idx) }
-																data-src={ publicImageURL(place.MediaID) }
-																loading="lazy"
-																decoding="async"
-																alt={ place.Label }
-															/>
-														} else {
-															<img
-																class="venue-image-preview place-image-preview"
-																id={ fmt.Sprintf("place-image-preview-%d", idx) }
-																style="display:none"
-																alt={ place.Label }
-															/>
-														}
-													</div>
-												</div>
-											</div>
-										</div>
-									}
-								}
-							</div>
-							<button type="button" id="add-place-btn" class="add-entry-btn">+ { t("btn.add_place") }</button>
-						</div>
-					</div>
-				</div>
-				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-honeymoon-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-honeymoon-panel" aria-expanded="false" aria-controls="settings-honeymoon-panel">
-							<span class="settings-section-title">{ t("dashboard.honeymoon") }</span>
-							<span class="settings-section-description">{ t("dashboard.honeymoon_description") }</span>
-						</button>
-					</h2>
+					@settingsAccordionHeader("settings-honeymoon", t("dashboard.settings_honeymoon_map"), t("dashboard.honeymoon_description"), gatedMessage(content.MapsEnabled, t, "dashboard.disabled_carto"))
 					<div id="settings-honeymoon-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-honeymoon" aria-labelledby="settings-honeymoon-heading">
 						<div class="accordion-body settings-section-body">
-							<div id="honeymoon-container">
-								if len(content.Honeymoon) > 0 {
-									for idx, place := range content.Honeymoon {
-										<div class="place-card honeymoon-card" data-index={ strconv.Itoa(idx) }>
-											<div class="place-card-header">
-												<div class="place-card-meta">
-													<span class="place-number">{ strconv.Itoa(idx + 1) }</span>
-													if place.Lat != 0 || place.Lng != 0 {
-														<div class="place-coords">
-															<span class="place-coords-check">&#10003;</span>
-															<code>{ fmt.Sprintf("%.4f, %.4f", place.Lat, place.Lng) }</code>
-														</div>
-													}
-												</div>
-												<div class="place-card-actions">
-													<button type="button" class="place-move-up" aria-label="Move up">&uarr;</button>
-													<button type="button" class="place-move-down" aria-label="Move down">&darr;</button>
-													<button type="button" class="place-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
-												</div>
-											</div>
-											<div>
-												<label>{ t("label.place_label") }</label>
-												<input type="text" name={ fmt.Sprintf("honeymoon_label_%d", idx) } value={ place.Label } placeholder={ t("placeholder.place_label") }/>
-											</div>
-											<div class="grid">
-												<div style="position:relative">
-													<label>{ t("label.place_address") }</label>
-													<input type="text" class="place-location-input" value={ locationDisplay(place.Name, place.Address) } autocomplete="off" placeholder={ t("placeholder.place_address") }/>
-													<div class="autocomplete-dropdown place-dropdown" data-no-results-label={ t("dashboard.no_place_found") } data-searching-label={ t("dashboard.searching") }></div>
-													<input type="hidden" name={ fmt.Sprintf("honeymoon_name_%d", idx) } class="place-name-hidden" value={ place.Name }/>
-													<input type="hidden" name={ fmt.Sprintf("honeymoon_address_%d", idx) } class="place-address-hidden" value={ place.Address }/>
-													<input type="hidden" name={ fmt.Sprintf("honeymoon_lat_%d", idx) } class="place-lat-hidden" value={ coordValue(place.Lat) }/>
-													<input type="hidden" name={ fmt.Sprintf("honeymoon_lng_%d", idx) } class="place-lng-hidden" value={ coordValue(place.Lng) }/>
+							if gatedMessage(content.MapsEnabled, t, "dashboard.disabled_carto") == "" {
+								<div id="honeymoon-container">
+									if len(content.Honeymoon) > 0 {
+										for idx, place := range content.Honeymoon {
+											<div class="place-card honeymoon-card" data-index={ strconv.Itoa(idx) }>
+												<div class="place-card-header">
+													<div class="place-card-meta">
+														<span class="place-number">{ strconv.Itoa(idx + 1) }</span>
+														if place.Lat != 0 || place.Lng != 0 {
+															<div class="place-coords">
+																<span class="place-coords-check">&#10003;</span>
+																<code>{ fmt.Sprintf("%.4f, %.4f", place.Lat, place.Lng) }</code>
+															</div>
+														}
+													</div>
+													<div class="place-card-actions">
+														<button type="button" class="place-move-up" aria-label="Move up">&uarr;</button>
+														<button type="button" class="place-move-down" aria-label="Move down">&darr;</button>
+														<button type="button" class="place-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
+													</div>
 												</div>
 												<div>
-													<label>{ t("label.place_image") }</label>
-													<div class="managed-image-field">
-														<input
-															type="file"
-															accept="image/*"
-															class="managed-image-file"
-															data-target-input={ fmt.Sprintf("honeymoon-image-data-%d", idx) }
-															data-preview-target={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
-															data-media-id-input={ fmt.Sprintf("honeymoon-image-media-id-%d", idx) }
-															data-format="image/png"
-															data-quality="0.82"
-															data-max-width="900"
-															data-max-height="900"
-															data-max-bytes="614400"
-														/>
-														<input type="hidden" name={ fmt.Sprintf("honeymoon_image_%d", idx) } id={ fmt.Sprintf("honeymoon-image-data-%d", idx) } class="place-image-hidden"/>
-														<input type="hidden" name={ fmt.Sprintf("honeymoon_media_id_%d", idx) } id={ fmt.Sprintf("honeymoon-media-id-%d", idx) } class="place-media-id-hidden" value={ mediaIDValue(place.MediaID) }/>
-														if place.MediaID > 0 {
-															<img
-																class="venue-image-preview place-image-preview dashboard-lazy-image"
-																id={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
-																data-src={ publicImageURL(place.MediaID) }
-																loading="lazy"
-																decoding="async"
-																alt={ place.Label }
+													<label>{ t("label.place_label") }</label>
+													<input type="text" name={ fmt.Sprintf("honeymoon_label_%d", idx) } value={ place.Label } placeholder={ t("placeholder.place_label") }/>
+												</div>
+												<div class="grid">
+													<div style="position:relative">
+														<label>{ t("label.place_address") }</label>
+														<input type="text" class="place-location-input" value={ locationDisplay(place.Name, place.Address) } autocomplete="off" placeholder={ t("placeholder.place_address") }/>
+														<div class="autocomplete-dropdown place-dropdown" data-no-results-label={ t("dashboard.no_place_found") } data-searching-label={ t("dashboard.searching") }></div>
+														<input type="hidden" name={ fmt.Sprintf("honeymoon_name_%d", idx) } class="place-name-hidden" value={ place.Name }/>
+														<input type="hidden" name={ fmt.Sprintf("honeymoon_address_%d", idx) } class="place-address-hidden" value={ place.Address }/>
+														<input type="hidden" name={ fmt.Sprintf("honeymoon_lat_%d", idx) } class="place-lat-hidden" value={ coordValue(place.Lat) }/>
+														<input type="hidden" name={ fmt.Sprintf("honeymoon_lng_%d", idx) } class="place-lng-hidden" value={ coordValue(place.Lng) }/>
+													</div>
+													<div>
+														<label>{ t("label.place_image") }</label>
+														<div class="managed-image-field">
+															<input
+																type="file"
+																accept="image/*"
+																class="managed-image-file"
+																data-target-input={ fmt.Sprintf("honeymoon-image-data-%d", idx) }
+																data-preview-target={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
+																data-media-id-input={ fmt.Sprintf("honeymoon-image-media-id-%d", idx) }
+																data-format="image/png"
+																data-quality="0.82"
+																data-max-width="900"
+																data-max-height="900"
+																data-max-bytes="614400"
 															/>
-														} else {
-															<img
-																class="venue-image-preview place-image-preview"
-																id={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
-																style="display:none"
-																alt={ place.Label }
-															/>
-														}
+															<input type="hidden" name={ fmt.Sprintf("honeymoon_image_%d", idx) } id={ fmt.Sprintf("honeymoon-image-data-%d", idx) } class="place-image-hidden"/>
+															<input type="hidden" name={ fmt.Sprintf("honeymoon_media_id_%d", idx) } id={ fmt.Sprintf("honeymoon-media-id-%d", idx) } class="place-media-id-hidden" value={ mediaIDValue(place.MediaID) }/>
+															if place.MediaID > 0 {
+																<img
+																	class="venue-image-preview place-image-preview dashboard-lazy-image"
+																	id={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
+																	data-src={ publicImageURL(place.MediaID) }
+																	loading="lazy"
+																	decoding="async"
+																	alt={ place.Label }
+																/>
+															} else {
+																<img
+																	class="venue-image-preview place-image-preview"
+																	id={ fmt.Sprintf("honeymoon-image-preview-%d", idx) }
+																	style="display:none"
+																	alt={ place.Label }
+																/>
+															}
+														</div>
 													</div>
 												</div>
 											</div>
-										</div>
+										}
+									}
+								</div>
+								<button type="button" id="add-honeymoon-btn" class="add-entry-btn">+ { t("btn.add_honeymoon_location") }</button>
+							} else {
+								if len(content.Honeymoon) > 0 {
+									for idx, place := range content.Honeymoon {
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_label_%d", idx) } value={ place.Label }/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_name_%d", idx) } value={ place.Name }/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_address_%d", idx) } value={ place.Address }/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_lat_%d", idx) } value={ coordValue(place.Lat) }/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_lng_%d", idx) } value={ coordValue(place.Lng) }/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_image_%d", idx) } value=""/>
+										<input type="hidden" name={ fmt.Sprintf("honeymoon_media_id_%d", idx) } value={ mediaIDValue(place.MediaID) }/>
 									}
 								}
-							</div>
-							<button type="button" id="add-honeymoon-btn" class="add-entry-btn">+ { t("btn.add_honeymoon_location") }</button>
+							}
 						</div>
 					</div>
 				</div>
+			</div>
+			<div class="accordion dashboard-accordion" id="settings-places">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-parking-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-parking-panel" aria-expanded="false" aria-controls="settings-parking-panel">
-							<span class="settings-section-title">{ t("dashboard.parking") }</span>
-							<span class="settings-section-description">{ t("dashboard.parking_description") }</span>
-						</button>
-					</h2>
+					@settingsAccordionHeader("settings-places", t("dashboard.settings_places_map"), t("dashboard.places_description"), gatedMessage(content.MapsEnabled, t, "dashboard.disabled_carto"))
+					<div id="settings-places-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-places" aria-labelledby="settings-places-heading">
+						<div class="accordion-body settings-section-body">
+							if gatedMessage(content.MapsEnabled, t, "dashboard.disabled_carto") == "" {
+								<div id="places-container">
+									if len(content.Places) > 0 {
+										for idx, place := range content.Places {
+											<div class="place-card" data-index={ strconv.Itoa(idx) }>
+												<div class="place-card-header">
+													<div class="place-card-meta">
+														<span class="place-number">{ strconv.Itoa(idx + 1) }</span>
+														if place.Lat != 0 || place.Lng != 0 {
+															<div class="place-coords">
+																<span class="place-coords-check">&#10003;</span>
+																<code>{ fmt.Sprintf("%.4f, %.4f", place.Lat, place.Lng) }</code>
+															</div>
+														}
+													</div>
+													<div class="place-card-actions">
+														<button type="button" class="place-move-up" aria-label="Move up">&uarr;</button>
+														<button type="button" class="place-move-down" aria-label="Move down">&darr;</button>
+														<button type="button" class="place-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
+													</div>
+												</div>
+												<div class="grid">
+													<div>
+														<label>{ t("label.place_label") }</label>
+														<input type="text" name={ fmt.Sprintf("place_label_%d", idx) } value={ place.Label } placeholder={ t("placeholder.place_label") }/>
+													</div>
+													<div>
+														<label>{ t("label.place_date") }</label>
+														<input type="date" name={ fmt.Sprintf("place_date_%d", idx) } value={ place.Date }/>
+													</div>
+												</div>
+												<div class="grid">
+													<div style="position:relative">
+														<label>{ t("label.place_address") }</label>
+														<input type="text" class="place-location-input" value={ locationDisplay(place.Name, place.Address) } autocomplete="off" placeholder={ t("placeholder.place_address") }/>
+														<div class="autocomplete-dropdown place-dropdown" data-no-results-label={ t("dashboard.no_place_found") } data-searching-label={ t("dashboard.searching") }></div>
+														<input type="hidden" name={ fmt.Sprintf("place_name_%d", idx) } class="place-name-hidden" value={ place.Name }/>
+														<input type="hidden" name={ fmt.Sprintf("place_address_%d", idx) } class="place-address-hidden" value={ place.Address }/>
+														<input type="hidden" name={ fmt.Sprintf("place_lat_%d", idx) } class="place-lat-hidden" value={ coordValue(place.Lat) }/>
+														<input type="hidden" name={ fmt.Sprintf("place_lng_%d", idx) } class="place-lng-hidden" value={ coordValue(place.Lng) }/>
+													</div>
+													<div>
+														<label>{ t("label.place_image") }</label>
+														<div class="managed-image-field">
+															<input
+																type="file"
+																accept="image/*"
+																class="managed-image-file"
+																data-target-input={ fmt.Sprintf("place-image-data-%d", idx) }
+																data-preview-target={ fmt.Sprintf("place-image-preview-%d", idx) }
+																data-media-id-input={ fmt.Sprintf("place-image-media-id-%d", idx) }
+																data-format="image/jpeg"
+																data-quality="0.88"
+																data-max-width="1200"
+																data-max-height="1200"
+																data-max-bytes="524288"
+															/>
+															<input type="hidden" name={ fmt.Sprintf("place_image_%d", idx) } id={ fmt.Sprintf("place-image-data-%d", idx) } class="place-image-hidden"/>
+															<input type="hidden" name={ fmt.Sprintf("place_media_id_%d", idx) } id={ fmt.Sprintf("place-media-id-%d", idx) } class="place-media-id-hidden" value={ mediaIDValue(place.MediaID) }/>
+															if place.MediaID > 0 {
+																<img
+																	class="venue-image-preview place-image-preview dashboard-lazy-image"
+																	id={ fmt.Sprintf("place-image-preview-%d", idx) }
+																	data-src={ publicImageURL(place.MediaID) }
+																	loading="lazy"
+																	decoding="async"
+																	alt={ place.Label }
+																/>
+															} else {
+																<img
+																	class="venue-image-preview place-image-preview"
+																	id={ fmt.Sprintf("place-image-preview-%d", idx) }
+																	style="display:none"
+																	alt={ place.Label }
+																/>
+															}
+														</div>
+													</div>
+												</div>
+											</div>
+										}
+									}
+								</div>
+								<button type="button" id="add-place-btn" class="add-entry-btn">+ { t("btn.add_place") }</button>
+							} else {
+								if len(content.Places) > 0 {
+									for idx, place := range content.Places {
+										<input type="hidden" name={ fmt.Sprintf("place_label_%d", idx) } value={ place.Label }/>
+										<input type="hidden" name={ fmt.Sprintf("place_date_%d", idx) } value={ place.Date }/>
+										<input type="hidden" name={ fmt.Sprintf("place_name_%d", idx) } value={ place.Name }/>
+										<input type="hidden" name={ fmt.Sprintf("place_address_%d", idx) } value={ place.Address }/>
+										<input type="hidden" name={ fmt.Sprintf("place_lat_%d", idx) } value={ coordValue(place.Lat) }/>
+										<input type="hidden" name={ fmt.Sprintf("place_lng_%d", idx) } value={ coordValue(place.Lng) }/>
+										<input type="hidden" name={ fmt.Sprintf("place_image_%d", idx) } value=""/>
+										<input type="hidden" name={ fmt.Sprintf("place_media_id_%d", idx) } value={ mediaIDValue(place.MediaID) }/>
+									}
+								}
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="accordion dashboard-accordion" id="settings-parking">
+				<div class="accordion-item settings-section">
+					@settingsAccordionHeader("settings-parking", t("dashboard.settings_parking"), t("dashboard.parking_description"), "")
 					<div id="settings-parking-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-parking" aria-labelledby="settings-parking-heading">
 						<div class="accordion-body settings-section-body">
 							<div id="parking-container">
@@ -1873,13 +1742,10 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 						</div>
 					</div>
 				</div>
+			</div>
+			<div class="accordion dashboard-accordion" id="settings-accommodations">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-accommodations-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-accommodations-panel" aria-expanded="false" aria-controls="settings-accommodations-panel">
-							<span class="settings-section-title">{ t("dashboard.accommodations") }</span>
-							<span class="settings-section-description">{ t("dashboard.accommodations_description") }</span>
-						</button>
-					</h2>
+					@settingsAccordionHeader("settings-accommodations", t("dashboard.settings_accommodations"), t("dashboard.accommodations_description"), "")
 					<div id="settings-accommodations-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-accommodations" aria-labelledby="settings-accommodations-heading">
 						<div class="accordion-body settings-section-body">
 							<div id="accommodations-container">
@@ -1912,68 +1778,607 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 						</div>
 					</div>
 				</div>
+			</div>
+			<div class="accordion dashboard-accordion" id="settings-playlists">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-impersonations-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-impersonations-panel" aria-expanded="false" aria-controls="settings-impersonations-panel">
-							<span class="settings-section-title">{ t("dashboard.impersonations") }</span>
-							<span class="settings-section-description">{ t("dashboard.impersonations_description") }</span>
-						</button>
-					</h2>
-					<div id="settings-impersonations-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-impersonations" aria-labelledby="settings-impersonations-heading">
+					@settingsAccordionHeader("settings-playlists", t("dashboard.settings_playlist"), t("dashboard.playlists_description"), "")
+					<div id="settings-playlists-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-playlists" aria-labelledby="settings-playlists-heading">
 						<div class="accordion-body settings-section-body">
-							<div id="impersonations-container">
-								if len(content.Impersonations) > 0 {
-									for idx, imp := range content.Impersonations {
-										<div class="impersonation-card">
-											<div class="impersonation-card-header">
-												<span class="impersonation-number">{ strconv.Itoa(idx + 1) }</span>
-												<button type="button" class="impersonation-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
-											</div>
-											<input type="text" name={ fmt.Sprintf("impersonation_codename_%d", idx) } value={ imp.Codename } placeholder={ t("placeholder.impersonation_codename") }/>
-											<textarea name={ fmt.Sprintf("impersonation_profile_%d", idx) } rows="3" placeholder={ t("placeholder.impersonation_profile") }>{ imp.Profile }</textarea>
-										</div>
-									}
-								}
+							<div class="spotify-playlist-field">
+								<label for="spotify-playlist">{ t("label.playlist_url") }</label>
+								<input id="spotify-playlist" type="text" name="spotify_playlist" value={ settings.SpotifyPlaylist } placeholder={ t("placeholder.playlist_url") }/>
 							</div>
-							<button type="button" id="add-impersonation-btn" class="add-entry-btn">+ { t("btn.add_impersonation") }</button>
 						</div>
 					</div>
 				</div>
+			</div>
+			<div class="accordion dashboard-accordion" id="settings-chatbot">
 				<div class="accordion-item settings-section">
-					<h2 class="accordion-header" id="settings-homepage-labels-heading">
-						<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target="#settings-homepage-labels-panel" aria-expanded="false" aria-controls="settings-homepage-labels-panel">
-							<span class="settings-section-title">Homepage Labels</span>
-							<span class="settings-section-description">Override guest-facing text on the homepage and invitation pages.</span>
-						</button>
-					</h2>
-					<div id="settings-homepage-labels-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-homepage-labels" aria-labelledby="settings-homepage-labels-heading">
-						<div class="accordion-body settings-section-body settings-section-body-labels">
-							for _, lang := range []string{"en", "it"} {
-								<div class="accordion dashboard-subaccordion">
-									<div class="accordion-item settings-subsection">
-										<h3 class="accordion-header" id={ "settings-homepage-labels-" + lang + "-heading" }>
-											<button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-preserve-attr="class aria-expanded" data-bs-target={ "#" + "settings-homepage-labels-" + lang + "-panel" } aria-expanded="false" aria-controls={ "settings-homepage-labels-" + lang + "-panel" }>
-												{ lang }
-											</button>
-										</h3>
-										<div id={ "settings-homepage-labels-" + lang + "-panel" } class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key={ "settings-homepage-labels-" + lang } aria-labelledby={ "settings-homepage-labels-" + lang + "-heading" }>
-											<div class="accordion-body settings-subsection-body">
-												<div class="homepage-label-groups">
-													@homepageLabelGroup(lang, "home", []string{"home.getting_married", "home.ceremony", "home.reception", "home.soundtrack", "home.soundtrack_description", "home.places", "home.places_description", "home.honeymoon", "home.honeymoon_description", "home.accommodations", "home.accommodations_description", "home.registry", "home.registry_description", "home.generic_gift", "home.generic_gift_description", "home.remaining", "home.update_invitation"}, content.HomepageLabels, i18n.Defaults(lang))
-													@homepageLabelGroup(lang, "invitation", []string{"invitation.title", "invitation.rsvp", "invitation.rsvp_description", "invitation.confirm", "invitation.already_answered", "invitation.change_answer", "invitation.go_home", "invitation.submitted_message"}, content.HomepageLabels, i18n.Defaults(lang))
-													@homepageLabelGroup(lang, "gift / badge", []string{"gift.thank_you", "gift.thanks_message", "badge.sold"}, content.HomepageLabels, i18n.Defaults(lang))
-													@homepageLabelGroup(lang, "buttons", []string{"btn.buy", "btn.copy", "btn.copied", "btn.cancel", "btn.confirm", "btn.close"}, content.HomepageLabels, i18n.Defaults(lang))
-													@homepageLabelGroup(lang, "modal", []string{"modal.transfer_intro", "modal.iban", "modal.owner", "modal.reason", "modal.transfer_confirm_text"}, content.HomepageLabels, i18n.Defaults(lang))
-													@homepageLabelGroup(lang, "placeholders / chat / misc", []string{"placeholder.custom_amount", "placeholder.donor", "chat.title", "chat.placeholder", "chat.send", "chat.error", "chat.rate_limited", "rsvp.yes", "rsvp.no", "th.amount", "th.ceremony", "th.reception", "link.dashboard"}, content.HomepageLabels, i18n.Defaults(lang))
+					@settingsAccordionHeader("settings-chatbot", t("dashboard.settings_chatbot"), t("dashboard.impersonations_description"), gatedMessage(content.ChatEnabled, t, "dashboard.disabled_openrouter"))
+					<div id="settings-chatbot-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-chatbot" aria-labelledby="settings-chatbot-heading">
+						<div class="accordion-body settings-section-body">
+							if gatedMessage(content.ChatEnabled, t, "dashboard.disabled_openrouter") == "" {
+								<div id="impersonations-container">
+									if len(content.Impersonations) > 0 {
+										for idx, imp := range content.Impersonations {
+											<div class="impersonation-card">
+												<div class="impersonation-card-header">
+													<span class="impersonation-number">{ strconv.Itoa(idx + 1) }</span>
+													<button type="button" class="impersonation-remove outline secondary" aria-label={ t("btn.delete") }>&times;</button>
 												</div>
+												<input type="text" name={ fmt.Sprintf("impersonation_codename_%d", idx) } value={ imp.Codename } placeholder={ t("placeholder.impersonation_codename") }/>
+												<textarea name={ fmt.Sprintf("impersonation_profile_%d", idx) } rows="3" placeholder={ t("placeholder.impersonation_profile") }>{ imp.Profile }</textarea>
 											</div>
-										</div>
-									</div>
+										}
+									}
 								</div>
+								<button type="button" id="add-impersonation-btn" class="add-entry-btn">+ { t("btn.add_impersonation") }</button>
+							} else {
+								if len(content.Impersonations) > 0 {
+									for idx, imp := range content.Impersonations {
+										<input type="hidden" name={ fmt.Sprintf("impersonation_codename_%d", idx) } value={ imp.Codename }/>
+										<input type="hidden" name={ fmt.Sprintf("impersonation_profile_%d", idx) } value={ imp.Profile }/>
+									}
+								}
 							}
 						</div>
 					</div>
 				</div>
+			</div>
+			</div>
+			<div class="dashboard-group dashboard-appearance">
+				<div class="dashboard-appearance-general">
+				<div class="appearance-color-field">
+					<label for="home-bg-color">{ t("label.home_bg_color") }</label>
+					<input type="color" id="home-bg-color" name="home_bg_color" value={ appearanceColorOrDefault(settings.HomeBgColor, models.DefaultHomeBgColor) } data-hex-target="home-bg-color-hex"/>
+					<span class="color-hex" id="home-bg-color-hex">{ appearanceColorOrDefault(settings.HomeBgColor, models.DefaultHomeBgColor) }</span>
+					<button type="button" class="appearance-color-reset outline secondary" data-color-reset="home-bg-color" data-default-color={ models.DefaultHomeBgColor }>{ t("btn.reset_default") }</button>
+				</div>
+				<p class="muted">{ t("appearance.home_bg_color_description") }</p>
+				<label>{ t("label.flora_bl") }</label>
+				<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.flora_description") }</p>
+				<div class="venue-image-row">
+					<input type="file" id="flora-bl-file" accept="image/*" class="venue-file-input"/>
+					<input type="hidden" name="flora_bl_image" id="flora-bl-image-data"/>
+					<input type="hidden" name="flora_bl_media_id" id="flora-bl-media-id" value={ mediaIDValue(settings.FloraBlMediaID) }/>
+					if settings.FloraBlMediaID > 0 {
+						<img class="venue-image-preview flora-image-preview flora-image-preview-bl" id="flora-bl-preview" src={ publicImageURL(settings.FloraBlMediaID) } loading="lazy" decoding="async" alt="flora bottom-left"/>
+						<button type="button" id="flora-bl-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+					} else {
+						<img class="venue-image-preview flora-image-preview flora-image-preview-bl" id="flora-bl-preview" style="display:none" alt="flora bottom-left"/>
+						<button type="button" id="flora-bl-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+					}
+				</div>
+				<label>{ t("label.flora_tr") }</label>
+				<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.flora_description") }</p>
+				<div class="venue-image-row">
+					<input type="file" id="flora-tr-file" accept="image/*" class="venue-file-input"/>
+					<input type="hidden" name="flora_tr_image" id="flora-tr-image-data"/>
+					<input type="hidden" name="flora_tr_media_id" id="flora-tr-media-id" value={ mediaIDValue(settings.FloraTrMediaID) }/>
+					if settings.FloraTrMediaID > 0 {
+						<img class="venue-image-preview flora-image-preview flora-image-preview-tr" id="flora-tr-preview" src={ publicImageURL(settings.FloraTrMediaID) } loading="lazy" decoding="async" alt="flora top-right"/>
+						<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+					} else {
+						<img class="venue-image-preview flora-image-preview flora-image-preview-tr" id="flora-tr-preview" style="display:none" alt="flora top-right"/>
+						<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+					}
+				</div>
+					<div class="homepage-label-groups">
+						for _, labelLang := range []string{"en", "it"} {
+						@homepageLabelGroup(labelLang, "home", []string{"home.getting_married", "home.ceremony", "home.reception", "home.directions", "home.update_invitation"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "invitation", []string{"invitation.submitted_message", "invitation.brought_to_you_by"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "chat", []string{"chat.title", "chat.placeholder", "chat.send", "chat.error", "chat.rate_limited"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "gift / badge", []string{"gift.thank_you", "gift.thanks_message", "badge.sold"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "buttons", []string{"btn.buy", "btn.copy", "btn.copied", "btn.cancel", "btn.confirm", "btn.close"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "modal", []string{"modal.transfer_intro", "modal.iban", "modal.owner", "modal.reason", "modal.transfer_confirm_text"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "placeholders", []string{"placeholder.custom_amount", "placeholder.donor", "rsvp.yes", "rsvp.no", "th.amount", "th.ceremony", "th.reception"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						@homepageLabelGroup(labelLang, "misc", []string{"home.generic_gift_description", "invitation.replay_animation", "link.dashboard"}, content.HomepageLabels, i18n.Defaults(labelLang))
+						}
+					</div>
+				</div>
+				<div id="movable-accordions">
+
+				{{ dashboardPlan := planDashboardSections(content.CustomSections) }}
+				for _, anchor := range dashboardPlan.order {
+					switch anchor {
+					case "#landing":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-landing" data-builtin="landing">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-landing", t("dashboard.section_prefix") + " Landing", "", false)
+								<div id="movable-landing-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-landing" aria-labelledby="movable-landing-heading">
+									<div class="accordion-body settings-section-body">
+										@textDisplayRow("hero_kicker", "Landing label", settings.HeroKickerHidden, settings.HeroKickerSize)
+										@textDisplayRow("hero_names", "Couple names", settings.HeroNamesHidden, settings.HeroNamesSize)
+										@textDisplayRow("hero_date", "Date", settings.HeroDateHidden, settings.HeroDateSize)
+										@textDisplayRow("hero_time", "Time", settings.HeroTimeHidden, settings.HeroTimeSize)
+										@effectsCheckboxes("landing", "Landing texture and dimming", settings.LandingTextureOff, settings.LandingDimmingOff)
+										<p class="muted">Use one horizontal image for desktop and one vertical image for mobile for the same photo or moment. If only one side is uploaded, it falls back to the available image.</p>
+										<label for="hero-text-anchor">First-section text position</label>
+										<select name="hero_text_anchor" id="hero-text-anchor">
+											<option value="top" selected?={ settings.HeroTextAnchor == "top" }>Top</option>
+											<option value="center" selected?={ settings.HeroTextAnchor == "center" }>Center</option>
+											<option value="bottom" selected?={ settings.HeroTextAnchor == "bottom" || settings.HeroTextAnchor == "" }>Bottom</option>
+										</select>
+										<input type="hidden" name="homepage_hero_background_count" id="homepage-hero-background-count" value={ strconv.Itoa(len(content.HeroBackgrounds)) }/>
+										<div id="homepage-hero-backgrounds-container">
+											if len(content.HeroBackgrounds) > 0 {
+												for idx, bg := range content.HeroBackgrounds {
+													<div class="hero-background-card">
+														<div class="hero-background-card-header">
+															<span class="hero-background-number">{ strconv.Itoa(idx + 1) }</span>
+															<button type="button" class="hero-background-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeHomepageHeroBackground ? window.removeHomepageHeroBackground(this) : false">&times;</button>
+														</div>
+														<div class="grid hero-background-grid">
+															<div>
+																<label>Desktop / horizontal</label>
+																<div class="managed-image-field">
+																	<input
+																		type="file"
+																		accept="image/*"
+																		class="managed-image-file"
+																		data-target-input={ "homepage-hero-background-desktop-data-" + strconv.Itoa(idx) }
+																		data-preview-target={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) }
+																		data-media-id-input={ "homepage-hero-background-desktop-media-id-" + strconv.Itoa(idx) }
+																		data-format="image/jpeg"
+																		data-quality="0.78"
+																		data-max-width="1600"
+																		data-max-height="900"
+																		data-max-bytes="262144"
+																	/>
+																	<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_desktop_%d", idx) } id={ "homepage-hero-background-desktop-data-" + strconv.Itoa(idx) } class="hero-background-image-hidden"/>
+																	<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_desktop_media_id_%d", idx) } id={ "homepage-hero-background-desktop-media-id-" + strconv.Itoa(idx) } class="hero-background-media-id-hidden" value={ mediaIDValue(bg.DesktopMediaID) }/>
+																	if bg.DesktopMediaID > 0 {
+																		<img class="hero-background-preview dashboard-lazy-image" id={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) } data-src={ publicImageURL(bg.DesktopMediaID) } loading="lazy" decoding="async" alt="desktop background preview"/>
+																	} else {
+																		<img class="hero-background-preview" id={ "homepage-hero-background-desktop-preview-" + strconv.Itoa(idx) } style="display:none" alt="desktop background preview"/>
+																	}
+																</div>
+															</div>
+															<div>
+																<label>Mobile / vertical</label>
+																<div class="managed-image-field">
+																	<input
+																		type="file"
+																		accept="image/*"
+																		class="managed-image-file"
+																		data-target-input={ "homepage-hero-background-mobile-data-" + strconv.Itoa(idx) }
+																		data-preview-target={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) }
+																		data-media-id-input={ "homepage-hero-background-mobile-media-id-" + strconv.Itoa(idx) }
+																		data-format="image/jpeg"
+																		data-quality="0.78"
+																		data-max-width="1080"
+																		data-max-height="1440"
+																		data-max-bytes="196608"
+																	/>
+																	<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_mobile_%d", idx) } id={ "homepage-hero-background-mobile-data-" + strconv.Itoa(idx) } class="hero-background-image-hidden"/>
+																	<input type="hidden" name={ fmt.Sprintf("homepage_hero_background_mobile_media_id_%d", idx) } id={ "homepage-hero-background-mobile-media-id-" + strconv.Itoa(idx) } class="hero-background-media-id-hidden" value={ mediaIDValue(bg.MobileMediaID) }/>
+																	if bg.MobileMediaID > 0 {
+																		<img class="hero-background-preview hero-background-preview-portrait dashboard-lazy-image" id={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) } data-src={ publicImageURL(bg.MobileMediaID) } loading="lazy" decoding="async" alt="mobile background preview"/>
+																	} else {
+																		<img class="hero-background-preview hero-background-preview-portrait" id={ "homepage-hero-background-mobile-preview-" + strconv.Itoa(idx) } style="display:none" alt="mobile background preview"/>
+																	}
+																</div>
+															</div>
+														</div>
+													</div>
+												}
+												}
+											</div>
+										<button type="button" id="add-homepage-hero-background-btn" class="add-entry-btn" onclick="return window.addHomepageHeroBackground ? window.addHomepageHeroBackground() : false">+ Add background set</button>
+										<template id="homepage-hero-background-card-template">
+											<div class="hero-background-card">
+												<div class="hero-background-card-header">
+													<span class="hero-background-number">1</span>
+													<button type="button" class="hero-background-remove outline secondary" aria-label={ t("btn.delete") } onclick="return window.removeHomepageHeroBackground ? window.removeHomepageHeroBackground(this) : false">&times;</button>
+												</div>
+												<div class="grid hero-background-grid">
+													<div>
+														<label>Desktop / horizontal</label>
+														<div class="managed-image-field">
+															<input
+																type="file"
+																accept="image/*"
+																class="managed-image-file"
+																data-target-input="homepage-hero-background-desktop-data-__INDEX__"
+																data-preview-target="homepage-hero-background-desktop-preview-__INDEX__"
+																data-media-id-input="homepage-hero-background-desktop-media-id-__INDEX__"
+																data-format="image/jpeg"
+																data-quality="0.78"
+																data-max-width="1600"
+																data-max-height="900"
+																data-max-bytes="262144"
+															/>
+															<input type="hidden" name="homepage_hero_background_desktop___INDEX__" id="homepage-hero-background-desktop-data-__INDEX__" class="hero-background-image-hidden"/>
+															<input type="hidden" name="homepage_hero_background_desktop_media_id___INDEX__" id="homepage-hero-background-desktop-media-id-__INDEX__" class="hero-background-media-id-hidden"/>
+															<img class="hero-background-preview" id="homepage-hero-background-desktop-preview-__INDEX__" style="display:none" alt="desktop background preview"/>
+														</div>
+													</div>
+													<div>
+														<label>Mobile / vertical</label>
+														<div class="managed-image-field">
+															<input
+																type="file"
+																accept="image/*"
+																class="managed-image-file"
+																data-target-input="homepage-hero-background-mobile-data-__INDEX__"
+																data-preview-target="homepage-hero-background-mobile-preview-__INDEX__"
+																data-media-id-input="homepage-hero-background-mobile-media-id-__INDEX__"
+																data-format="image/jpeg"
+																data-quality="0.78"
+																data-max-width="1080"
+																data-max-height="1440"
+																data-max-bytes="196608"
+															/>
+															<input type="hidden" name="homepage_hero_background_mobile___INDEX__" id="homepage-hero-background-mobile-data-__INDEX__" class="hero-background-image-hidden"/>
+															<input type="hidden" name="homepage_hero_background_mobile_media_id___INDEX__" id="homepage-hero-background-mobile-media-id-__INDEX__" class="hero-background-media-id-hidden"/>
+															<img class="hero-background-preview hero-background-preview-portrait" id="homepage-hero-background-mobile-preview-__INDEX__" style="display:none" alt="mobile background preview"/>
+														</div>
+													</div>
+												</div>
+											</div>
+										</template>
+										<script nonce={ nonce }>
+											(function () {
+												function getHeroBackgroundsContainer() {
+													return document.getElementById("homepage-hero-backgrounds-container");
+												}
+
+												function reindexHeroBackgrounds() {
+													var container = getHeroBackgroundsContainer();
+													var countInput = document.getElementById("homepage-hero-background-count");
+													if (!container || !countInput) return;
+													var cards = container.querySelectorAll(".hero-background-card");
+													cards.forEach(function (card, idx) {
+														var number = card.querySelector(".hero-background-number");
+														if (number) number.textContent = idx + 1;
+
+														var desktopFile = card.querySelector('.managed-image-file[data-target-input^="homepage-hero-background-desktop-data-"]');
+														var desktopHidden = card.querySelector('.hero-background-image-hidden[id^="homepage-hero-background-desktop-data-"]');
+														var desktopMediaId = card.querySelector('.hero-background-media-id-hidden[id^="homepage-hero-background-desktop-media-id-"]');
+														var desktopPreview = card.querySelector('.hero-background-preview[id^="homepage-hero-background-desktop-preview-"]');
+														if (desktopFile && desktopHidden && desktopMediaId && desktopPreview) {
+															desktopFile.dataset.targetInput = "homepage-hero-background-desktop-data-" + idx;
+															desktopFile.dataset.previewTarget = "homepage-hero-background-desktop-preview-" + idx;
+															desktopFile.dataset.mediaIdInput = "homepage-hero-background-desktop-media-id-" + idx;
+															desktopHidden.name = "homepage_hero_background_desktop_" + idx;
+															desktopHidden.id = "homepage-hero-background-desktop-data-" + idx;
+															desktopMediaId.name = "homepage_hero_background_desktop_media_id_" + idx;
+															desktopMediaId.id = "homepage-hero-background-desktop-media-id-" + idx;
+															desktopPreview.id = "homepage-hero-background-desktop-preview-" + idx;
+														}
+
+														var mobileFile = card.querySelector('.managed-image-file[data-target-input^="homepage-hero-background-mobile-data-"]');
+														var mobileHidden = card.querySelector('.hero-background-image-hidden[id^="homepage-hero-background-mobile-data-"]');
+														var mobileMediaId = card.querySelector('.hero-background-media-id-hidden[id^="homepage-hero-background-mobile-media-id-"]');
+														var mobilePreview = card.querySelector('.hero-background-preview[id^="homepage-hero-background-mobile-preview-"]');
+														if (mobileFile && mobileHidden && mobileMediaId && mobilePreview) {
+															mobileFile.dataset.targetInput = "homepage-hero-background-mobile-data-" + idx;
+															mobileFile.dataset.previewTarget = "homepage-hero-background-mobile-preview-" + idx;
+															mobileFile.dataset.mediaIdInput = "homepage-hero-background-mobile-media-id-" + idx;
+															mobileHidden.name = "homepage_hero_background_mobile_" + idx;
+															mobileHidden.id = "homepage-hero-background-mobile-data-" + idx;
+															mobileMediaId.name = "homepage_hero_background_mobile_media_id_" + idx;
+															mobileMediaId.id = "homepage-hero-background-mobile-media-id-" + idx;
+															mobilePreview.id = "homepage-hero-background-mobile-preview-" + idx;
+														}
+													});
+													countInput.value = cards.length;
+												}
+
+												window.addHomepageHeroBackground = function () {
+													var container = getHeroBackgroundsContainer();
+													var template = document.getElementById("homepage-hero-background-card-template");
+													if (!container || !template) return false;
+													var idx = container.querySelectorAll(".hero-background-card").length;
+													var html = template.innerHTML.replaceAll("__INDEX__", String(idx));
+													container.insertAdjacentHTML("beforeend", html);
+													var card = container.lastElementChild;
+													reindexHeroBackgrounds();
+													if (card && window.initDashboardImageResizers) {
+														window.initDashboardImageResizers(card);
+													}
+													return false;
+												};
+
+												window.removeHomepageHeroBackground = function (button) {
+													var card = button && button.closest ? button.closest(".hero-background-card") : null;
+													if (!card) return false;
+													card.remove();
+													reindexHeroBackgrounds();
+													return false;
+												};
+
+												reindexHeroBackgrounds();
+											})();
+										</script>
+									</div>
+								</div>
+							</div>
+						</div>
+					case "#venues":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-venues" data-builtin="venues">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-venues", t("dashboard.section_prefix") + " " + t("home.venues"), "", false)
+								<div id="movable-venues-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-venues" aria-labelledby="movable-venues-heading">
+									<div class="accordion-body settings-section-body">
+										@sectionLabelRow("venues_title", "Venues title", settings.VenuesTitleHidden, settings.VenuesTitleSize, "home.venues", content.HomepageLabels, i18n.Defaults(lang))
+										@sectionLabelRow("venues_subtitle", "Venues subtitle", settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize, "home.venues_description", content.HomepageLabels, i18n.Defaults(lang))
+										@labelTranslationRow("home.accommodations", content.HomepageLabels, i18n.Defaults(lang))
+										@labelTranslationRow("home.accommodations_description", content.HomepageLabels, i18n.Defaults(lang))
+										@effectsCheckboxes("venues", "Venues texture and dimming", settings.VenuesTextureOff, settings.VenuesDimmingOff)
+									</div>
+								</div>
+							</div>
+						</div>
+					case "#soundtrack":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-soundtrack" data-builtin="soundtrack">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-soundtrack", t("dashboard.section_prefix") + " " + t("home.soundtrack"), movableDisabledMessage("#soundtrack", content.MapsEnabled, settings, content.Places, content.Honeymoon, t), false)
+								<div id="movable-soundtrack-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-soundtrack" aria-labelledby="movable-soundtrack-heading">
+									<div class="accordion-body settings-section-body">
+										if movableDisabledMessage("#soundtrack", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
+											@sectionLabelRow("soundtrack_title", "Soundtrack title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize, "home.soundtrack", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("soundtrack_subtitle", "Soundtrack subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize, "home.soundtrack_description", content.HomepageLabels, i18n.Defaults(lang))
+											@labelTranslationRow("home.soundtrack_event_passed_description", content.HomepageLabels, i18n.Defaults(lang))
+											@effectsCheckboxes("soundtrack", "Soundtrack texture and dimming", settings.SoundtrackTextureOff, settings.SoundtrackDimmingOff)
+										} else {
+											@hiddenShowSize("soundtrack_title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize)
+											@hiddenShowSize("soundtrack_subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize)
+											@hiddenEffects("soundtrack", settings.SoundtrackTextureOff, settings.SoundtrackDimmingOff)
+											@hiddenLabel("home.soundtrack", content.HomepageLabels)
+											@hiddenLabel("home.soundtrack_description", content.HomepageLabels)
+											@hiddenLabel("home.soundtrack_event_passed_description", content.HomepageLabels)
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					case "#places":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-places" data-builtin="places">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-places", t("dashboard.section_prefix") + " " + t("home.places"), movableDisabledMessage("#places", content.MapsEnabled, settings, content.Places, content.Honeymoon, t), false)
+								<div id="movable-places-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-places" aria-labelledby="movable-places-heading">
+									<div class="accordion-body settings-section-body">
+										if movableDisabledMessage("#places", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
+											@sectionLabelRow("places_title", "Places title", settings.PlacesTitleHidden, settings.PlacesTitleSize, "home.places", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize, "home.places_description", content.HomepageLabels, i18n.Defaults(lang))
+											@effectsCheckboxes("places", "Places texture and dimming", settings.PlacesTextureOff, settings.PlacesDimmingOff)
+										} else {
+											@hiddenShowSize("places_title", settings.PlacesTitleHidden, settings.PlacesTitleSize)
+											@hiddenShowSize("places_subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize)
+											@hiddenEffects("places", settings.PlacesTextureOff, settings.PlacesDimmingOff)
+											@hiddenLabel("home.places", content.HomepageLabels)
+											@hiddenLabel("home.places_description", content.HomepageLabels)
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					case "#honeymoon":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-honeymoon" data-builtin="honeymoon">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-honeymoon", t("dashboard.section_prefix") + " " + t("home.honeymoon"), movableDisabledMessage("#honeymoon", content.MapsEnabled, settings, content.Places, content.Honeymoon, t), false)
+								<div id="movable-honeymoon-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-honeymoon" aria-labelledby="movable-honeymoon-heading">
+									<div class="accordion-body settings-section-body">
+										if movableDisabledMessage("#honeymoon", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
+											@sectionLabelRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize, "home.honeymoon", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize, "home.honeymoon_description", content.HomepageLabels, i18n.Defaults(lang))
+											@effectsCheckboxes("honeymoon", "Honeymoon texture and dimming", settings.HoneymoonTextureOff, settings.HoneymoonDimmingOff)
+										} else {
+											@hiddenShowSize("honeymoon_title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize)
+											@hiddenShowSize("honeymoon_subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize)
+											@hiddenEffects("honeymoon", settings.HoneymoonTextureOff, settings.HoneymoonDimmingOff)
+											@hiddenLabel("home.honeymoon", content.HomepageLabels)
+											@hiddenLabel("home.honeymoon_description", content.HomepageLabels)
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					case "#registry":
+						<div class="accordion dashboard-accordion movable-accordion" id="movable-registry" data-builtin="registry">
+							<div class="accordion-item settings-section">
+								@movableAccordionHeader("movable-registry", t("dashboard.section_prefix") + " " + registrySectionName(settings.GiftsMode, t), movableDisabledMessage("#registry", content.MapsEnabled, settings, content.Places, content.Honeymoon, t), false)
+								<div id="movable-registry-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-registry" aria-labelledby="movable-registry-heading">
+									<div class="accordion-body settings-section-body">
+										if movableDisabledMessage("#registry", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
+											if settings.GiftsMode == models.GiftsModeCoordinate {
+												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry_coordinate", content.HomepageLabels, i18n.Defaults(lang))
+												@hiddenLabel("home.registry", content.HomepageLabels)
+											} else {
+												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry", content.HomepageLabels, i18n.Defaults(lang))
+												@hiddenLabel("home.registry_coordinate", content.HomepageLabels)
+											}
+											@sectionLabelRow("gift_subtitle", "Gift subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize, "home.registry_description", content.HomepageLabels, i18n.Defaults(lang))
+											@labelTranslationRow("home.generic_gift", content.HomepageLabels, i18n.Defaults(lang))
+											@labelTranslationRow("home.remaining", content.HomepageLabels, i18n.Defaults(lang))
+											@effectsCheckboxes("registry", "Gift section texture and dimming", settings.RegistryTextureOff, settings.RegistryDimmingOff)
+											<label for="gifts-mode">Gifts section mode</label>
+											<select name="gifts_mode" id="gifts-mode">
+												<option value="standard" selected?={ settings.GiftsMode == "standard" || settings.GiftsMode == "" }>Standard</option>
+												<option value="coordinate" selected?={ settings.GiftsMode == "coordinate" }>Coordinate</option>
+											</select>
+										} else {
+											@hiddenShowSize("gift_title", settings.GiftTitleHidden, settings.GiftTitleSize)
+											@hiddenShowSize("gift_subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize)
+											@hiddenEffects("registry", settings.RegistryTextureOff, settings.RegistryDimmingOff)
+											@hiddenLabel("home.registry", content.HomepageLabels)
+											@hiddenLabel("home.registry_coordinate", content.HomepageLabels)
+											@hiddenLabel("home.registry_description", content.HomepageLabels)
+											@hiddenLabel("home.generic_gift", content.HomepageLabels)
+											@hiddenLabel("home.remaining", content.HomepageLabels)
+											<input type="hidden" name="gifts_mode" value={ settings.GiftsMode }/>
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					default:
+						for idx, section := range content.CustomSections {
+							if customSectionAnchor(dashboardPlan, section) == anchor {
+								@movableCustomAccordion(section, idx, lang, t)
+							}
+						}
+					}
+				}
+
+				</div>
+				<hr class="dashboard-appearance-separator"/>
+
+			<div class="accordion dashboard-accordion" id="page-invitation">
+				<div class="accordion-item settings-section">
+					@settingsAccordionHeader("page-invitation", "Pagina Invito", "", "")
+					<div id="page-invitation-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="page-invitation" aria-labelledby="page-invitation-heading">
+						<div class="accordion-body settings-section-body">
+							<div class="appearance-color-field">
+								<label for="envelope-color">{ t("label.envelope_color") }</label>
+								<input type="color" id="envelope-color" name="envelope_color" value={ appearanceColorOrDefault(settings.EnvelopeColor, models.DefaultEnvelopeColor) } data-hex-target="envelope-color-hex"/>
+								<span class="color-hex" id="envelope-color-hex">{ appearanceColorOrDefault(settings.EnvelopeColor, models.DefaultEnvelopeColor) }</span>
+								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="envelope-color" data-default-color={ models.DefaultEnvelopeColor }>{ t("btn.reset_default") }</button>
+							</div>
+							<p class="muted">{ t("appearance.envelope_color_description") }</p>
+							<label>{ t("label.stamp") }</label>
+							<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">{ t("appearance.stamp_description") }</p>
+							<div class="venue-image-row">
+								<input type="file" id="stamp-file" accept="image/*" class="venue-file-input"/>
+								<input type="hidden" name="stamp_image" id="stamp-image-data"/>
+								<input type="hidden" name="stamp_media_id" id="stamp-media-id" value={ mediaIDValue(settings.StampMediaID) }/>
+								if settings.StampMediaID > 0 {
+									<img class="venue-image-preview" id="stamp-preview" src={ publicImageURL(settings.StampMediaID) } loading="lazy" decoding="async" alt="envelope stamp"/>
+									<button type="button" id="stamp-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+								} else {
+									<img class="venue-image-preview" id="stamp-preview" style="display:none" alt="envelope stamp"/>
+									<button type="button" id="stamp-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+								}
+							</div>
+							<div class="appearance-color-field">
+								<label for="page-bg-color">{ t("label.page_bg_color") }</label>
+								<input type="color" id="page-bg-color" name="page_bg_color" value={ appearanceColorOrDefault(settings.PageBgColor, models.DefaultPageBgColor) } data-hex-target="page-bg-color-hex"/>
+								<span class="color-hex" id="page-bg-color-hex">{ appearanceColorOrDefault(settings.PageBgColor, models.DefaultPageBgColor) }</span>
+								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="page-bg-color" data-default-color={ models.DefaultPageBgColor }>{ t("btn.reset_default") }</button>
+							</div>
+							<p class="muted">{ t("appearance.page_bg_color_description") }</p>
+							@labelTranslationRow("invitation.title", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.rsvp", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.rsvp_description", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.confirm", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.already_answered", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.change_answer", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.go_home", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.close_envelope", content.HomepageLabels, i18n.Defaults(lang))
+							@effectsCheckboxes("letter", "Invitation letter texture and dimming", settings.LetterTextureOff, settings.LetterDimmingOff)
+						</div>
+					</div>
+				</div>
+			</div>
+
+
+			<div class="accordion dashboard-accordion" id="page-ceremony">
+				<div class="accordion-item settings-section">
+					@settingsAccordionHeader("page-ceremony", "Pagina Cerimonia", "", "")
+					<div id="page-ceremony-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="page-ceremony" aria-labelledby="page-ceremony-heading">
+						<div class="accordion-body settings-section-body">
+							@effectsCheckboxes("ceremony", "Ceremony texture and dimming", settings.CeremonyTextureOff, settings.CeremonyDimmingOff)
+						</div>
+					</div>
+				</div>
+			</div>
+
+
+			// drag-and-drop for the movable section accordions: custom sections
+			// drag among the movable accordions; built-ins stay fixed. A drop
+			// recomputes every hidden position input with the full-renumber rule:
+			// position is 1 + the rendered built-ins before the custom, and
+			// customs in one gap share the position. A built-in counts as
+			// rendered when its header carries data-bs-toggle; a greyed-out one
+			// does not.
+			<script nonce={ nonce }>
+				(function () {
+					var list = document.getElementById("movable-accordions");
+					if (!list) return;
+					var dragged = null;
+					var dropBefore = null;
+
+					function isRendered(item) {
+						return !!item.querySelector(".accordion-button[data-bs-toggle]");
+					}
+
+					function clearDropIndicator() {
+						list.querySelectorAll(".movable-accordion-drop-before").forEach(function (el) {
+							el.classList.remove("movable-accordion-drop-before");
+						});
+						dropBefore = null;
+					}
+
+					function renumberMovable() {
+						var rendered = 0;
+						list.querySelectorAll(".movable-accordion").forEach(function (item) {
+							if (item.dataset.builtin) {
+								if (isRendered(item)) rendered++;
+								return;
+							}
+							var card = item.dataset.customId && document.querySelector('.custom-section-card[data-custom-id="' + item.dataset.customId + '"]');
+							if (card) {
+								var position = card.querySelector('[data-field="position"]');
+								if (position) position.value = rendered + 1;
+							}
+							var title = item.querySelector(".settings-section-title");
+							if (title && item.dataset.fallbackTitle) {
+								title.textContent = item.dataset.fallbackTitle + " " + (rendered + 1);
+							}
+						});
+					}
+
+					list.querySelectorAll(".movable-accordion-drag-handle").forEach(function (handle) {
+						handle.addEventListener("dragstart", function (e) {
+							dragged = handle.closest(".movable-accordion");
+							if (!dragged) return;
+							e.dataTransfer.effectAllowed = "move";
+							e.dataTransfer.setData("text/plain", "");
+							try {
+								e.dataTransfer.setDragImage(dragged, 0, 0);
+							} catch (err) {
+								/* drag image is best-effort */
+							}
+							dragged.classList.add("movable-accordion-dragging");
+						});
+						handle.addEventListener("dragend", function () {
+							if (dragged) dragged.classList.remove("movable-accordion-dragging");
+							dragged = null;
+							clearDropIndicator();
+						});
+					});
+
+					list.querySelectorAll(".movable-accordion").forEach(function (item) {
+						item.addEventListener("dragover", function (e) {
+							if (!dragged || item === dragged) return;
+							e.preventDefault();
+							e.dataTransfer.dropEffect = "move";
+							var rect = item.getBoundingClientRect();
+							clearDropIndicator();
+							if (e.clientY < rect.top + rect.height / 2) {
+								dropBefore = item;
+								item.classList.add("movable-accordion-drop-before");
+							} else if (item.nextElementSibling) {
+								dropBefore = item.nextElementSibling;
+								dropBefore.classList.add("movable-accordion-drop-before");
+							}
+						});
+						item.addEventListener("drop", function (e) {
+							if (!dragged) return;
+							e.preventDefault();
+							if (dropBefore) {
+								list.insertBefore(dragged, dropBefore);
+							} else {
+								list.appendChild(dragged);
+							}
+							clearDropIndicator();
+							renumberMovable();
+						});
+					});
+				})();
+			</script>
+
 			</div>
 			<button type="submit" class="save-btn">{ t("btn.save_settings") }</button>
 		</form>
