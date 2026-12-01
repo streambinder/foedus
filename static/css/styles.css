@@ -2092,6 +2092,10 @@ dialog.modal-overlay:not([open]) .modal-box {
 
 .gift-coordinate-tile .gift-tile-image {
   aspect-ratio: auto;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: var(--sp-3) 0 var(--sp-1);
 }
 
@@ -2125,10 +2129,15 @@ dialog.modal-overlay:not([open]) .modal-box {
   transform: rotateY(180deg);
 }
 
-.gift-flip-face {
+.gift-tile.gift-flip-face {
   grid-area: 1 / 1;
   justify-self: center;
   backface-visibility: hidden;
+
+  /* content-visibility: auto on .gift-tile skips rendering of the faces
+     while they turn, so the tile blinks or vanishes mid-flip: the flip
+     faces always render. */
+  content-visibility: visible;
 }
 
 .gift-flip-back {
@@ -2329,7 +2338,11 @@ dialog.modal-overlay:not([open]) .modal-box {
   contain-intrinsic-size: 18rem 24rem;
 }
 
-.gift-tile:hover {
+/* the hover lift must not apply to the flip faces: .gift-tile:hover
+   outranks .gift-flip-back, so hovering the tile replaced the back
+   face's rotateY(180deg) with translateY(-3px) and the back showed
+   mirrored mid-flip, then vanished once the flip settled. */
+.gift-tile:not(.gift-flip-face):hover {
   box-shadow: 0 6px 24px rgb(0 0 0 / 10%);
   transform: translateY(-3px);
 }
@@ -4184,7 +4197,7 @@ td [role="switch"] {
 }
 
 @media (hover: none) and (pointer: coarse) {
-  .gift-tile:hover,
+  .gift-tile:not(.gift-flip-face):hover,
   .calendar-btn:hover,
   .gift-tile-btn:hover,
   #chat-bubble:hover {
