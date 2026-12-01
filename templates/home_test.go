@@ -75,7 +75,7 @@ func TestRenderHomeGiftsCoordinateMode(t *testing.T) {
 		`class="gift-coordinate-box gift-flip"`, `class="gift-flip-inner"`,
 		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-front"`,
 		`class="gift-tile gift-coordinate-tile gift-flip-face gift-flip-back"`,
-		`class="free-gift-image-placeholder"`, `width="150" height="150"`,
+		`class="free-gift-image-placeholder"`, `width="80" height="80"`,
 		`class="section-subtitle gift-coordinate-description"`,
 		`class="gift-tile-btn gift-flip-toggle"`, `aria-expanded="false"`,
 		">Regalo</button>",
