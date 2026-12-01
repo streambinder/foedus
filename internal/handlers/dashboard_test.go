@@ -194,25 +194,30 @@ func TestSaveSettingsTextDisplay(t *testing.T) {
 	form := baseSettingsForm()
 	form.Set("hero_kicker_show", "0")
 	form.Set("hero_kicker_size", "150")
+	form.Set("hero_names_show", "1")
 	form.Set("hero_names_size", "80")
+	form.Set("hero_date_show", "1")
 	form.Set("hero_time_show", "0")
 	form.Set("gift_title_show", "0")
+	form.Set("gift_subtitle_show", "1")
 	form.Set("gift_subtitle_size", "130")
 	form.Set("venues_title_show", "0")
 	form.Set("venues_title_size", "150")
+	form.Set("venues_subtitle_show", "1")
 	form.Set("venues_subtitle_size", "80")
 	form.Set("soundtrack_title_show", "0")
+	form.Set("soundtrack_subtitle_show", "1")
 	form.Set("soundtrack_subtitle_size", "130")
+	form.Set("places_title_show", "1")
 	form.Set("places_title_size", "120")
 	form.Set("places_subtitle_show", "0")
 	form.Set("honeymoon_title_show", "0")
+	form.Set("honeymoon_subtitle_show", "1")
 	form.Set("honeymoon_subtitle_size", "50")
-	form.Set("landing_effects", "off")
-	form.Set("letter_effects", "off")
-	form.Set("venues_effects", "off")
-	form.Set("soundtrack_effects", "off")
-	form.Set("places_effects", "off")
-	form.Set("honeymoon_effects", "off")
+	// unchecked texture/dimming boxes post nothing, so the surfaces
+	// below stay off; only the registry pair posts "on"
+	form.Set("registry_texture", "on")
+	form.Set("registry_dimming", "on")
 	status, _, _ := postForm(t, app, "/dashboard/settings", form)
 	if status != 302 {
 		t.Fatalf("status %d, want 302", status)
@@ -268,12 +273,10 @@ func TestSaveSettingsTextDisplayRejections(t *testing.T) {
 		name   string
 		mutate func(form url.Values)
 	}{
-		{"invalid visibility", func(f url.Values) { f.Set("hero_kicker_show", "maybe") }},
 		{"invalid size", func(f url.Values) { f.Set("hero_kicker_size", "big") }},
-		{"invalid effects", func(f url.Values) { f.Set("landing_effects", "dim") }},
-		{"invalid section visibility", func(f url.Values) { f.Set("venues_title_show", "maybe") }},
+		{"invalid effects", func(f url.Values) { f.Set("landing_texture", "dim") }},
 		{"invalid section size", func(f url.Values) { f.Set("places_title_size", "big") }},
-		{"invalid section effects", func(f url.Values) { f.Set("honeymoon_effects", "dim") }},
+		{"invalid section effects", func(f url.Values) { f.Set("honeymoon_dimming", "dim") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

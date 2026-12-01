@@ -1787,7 +1787,43 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 							<div class="spotify-playlist-field">
 								<label for="spotify-playlist">{ t("label.playlist_url") }</label>
 								<input id="spotify-playlist" type="text" name="spotify_playlist" value={ settings.SpotifyPlaylist } placeholder={ t("placeholder.playlist_url") }/>
+								<p class="spotify-playlist-error" id="spotify-playlist-error" data-error-message={ t("dashboard.invalid_playlist") } hidden></p>
 							</div>
+							// playlist URL validator: only a Spotify playlist URL
+							// is stored, so an invalid value shows the inline
+							// error in the dashboard language and blocks the
+							// submit. It also runs on page load: a stored track
+							// URL fails the first save after deploy until it is
+							// cleared or replaced, and the dashboard must show
+							// that before the admin saves.
+							<script nonce={ nonce }>
+								(function () {
+									var input = document.getElementById("spotify-playlist");
+									var error = document.getElementById("spotify-playlist-error");
+									if (!input || !error) return;
+									var playlistRe = /playlist\/([a-zA-Z0-9]+)/;
+									function validatePlaylist() {
+										var value = input.value.trim();
+										var valid = value === "" || playlistRe.test(value);
+										if (valid) {
+											error.hidden = true;
+											error.textContent = "";
+										} else {
+											error.textContent = error.dataset.errorMessage || "";
+											error.hidden = false;
+										}
+										return valid;
+									}
+									input.addEventListener("input", validatePlaylist);
+									var form = input.closest("form");
+									if (form) {
+										form.addEventListener("submit", function (e) {
+											if (!validatePlaylist()) e.preventDefault();
+										});
+									}
+									validatePlaylist();
+								})();
+							</script>
 						</div>
 					</div>
 				</div>
