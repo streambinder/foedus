@@ -73,6 +73,10 @@ var translations = map[string]map[string]string{
 		"dashboard.disabled_no_honeymoon": "No honeymoon places configured — add at least one place in Mappa Viaggio di Nozze to style this section.",
 		"dashboard.disabled_no_bank":      "Bank details not configured — add the IBAN and the account holder in the settings to style this section.",
 
+		// dashboard - playlist validation: the inline error on a
+		// playlist URL that is not a Spotify playlist URL.
+		"dashboard.invalid_playlist": "Invalid playlist URL — paste a Spotify playlist URL.",
+
 		// dashboard - labels
 		"label.spouses":        "Couple's Names",
 		"label.ceremony":       "Ceremony",
@@ -422,6 +426,10 @@ var translations = map[string]map[string]string{
 		"dashboard.disabled_no_places":    "Nessun luogo configurato — aggiungi almeno un luogo in Mappa Luoghi per personalizzare questa sezione.",
 		"dashboard.disabled_no_honeymoon": "Nessun luogo di viaggio di nozze configurato — aggiungi almeno un luogo in Mappa Viaggio di Nozze per personalizzare questa sezione.",
 		"dashboard.disabled_no_bank":      "Dati bancari non configurati — aggiungi IBAN e intestatario nelle impostazioni per personalizzare questa sezione.",
+
+		// dashboard - playlist validation: the inline error on a
+		// playlist URL that is not a Spotify playlist URL.
+		"dashboard.invalid_playlist": "URL playlist non valido — incolla l'URL di una playlist Spotify.",
 
 		// dashboard - labels
 		"label.spouses":        "Nomi degli sposi",

@@ -108,6 +108,13 @@ func TestDashboardKeys(t *testing.T) {
 			t.Errorf("italian %s = %q, want %q", tc.key, got, tc.it)
 		}
 	}
+	// the invalid-playlist message names the expected URL shape
+	if got := NewT("en")("dashboard.invalid_playlist"); got != "Invalid playlist URL — paste a Spotify playlist URL." {
+		t.Errorf("english invalid playlist = %q", got)
+	}
+	if got := NewT("it")("dashboard.invalid_playlist"); got != "URL playlist non valido — incolla l'URL di una playlist Spotify." {
+		t.Errorf("italian invalid playlist = %q", got)
+	}
 }
 
 func TestNewTWithOverrides(t *testing.T) {

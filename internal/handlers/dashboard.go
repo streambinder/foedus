@@ -751,8 +751,13 @@ func renumberCustomSections(entries []movableEntry) []models.CustomSection {
 // every text field empty, no position, and no media on any side is
 // skipped; any other card must have a header in at least one language, a
 // body, a background image, or a body image in at least one language, and
-// a position of 1 or above — otherwise the whole save is rejected.
-func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, existingMediaIDs map[int]struct{}) ([]models.CustomSection, error) {
+// a position of 1 or above — otherwise the whole save is rejected. The
+// posted positions order the cards along the rendered built-in anchors
+// (the dashboard order the drag wrote), and the save renumbers them with
+// the full-renumber rule before returning, so a hand-edited form cannot
+// smuggle in an inconsistent order: a posted position past the last
+// rendered anchor lands after it, and the renumbered value wins.
+func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, existingMediaIDs map[int]struct{}, renderedBuiltIns []string) ([]models.CustomSection, error) {
 	declared, _ := strconv.Atoi(c.FormValue("custom_section_count"))
 	var sections []models.CustomSection
 	for index := range declared {
@@ -832,15 +837,46 @@ func parseCustomSections(c *fiber.Ctx, q database.Querier, logger *slog.Logger, 
 		logger.Error("settings save rejected", "field", "custom_sections", "reason", "declared cards resolved to zero sections", "declared_count", declared)
 		return nil, fiber.NewError(400, "custom section data missing — not saved")
 	}
-	return sections, nil
+	return renumberPostedCustomSections(sections, renderedBuiltIns), nil
+}
+
+// renumberPostedCustomSections applies the full-renumber rule to the
+// custom sections a save posts: the posted positions order the customs
+// along the rendered built-in anchors, and renumberCustomSections
+// assigns the renumbered position and sort_order. The posted positions
+// count rendered places — the drag writes position 1 + the rendered
+// built-ins before the custom — so the anchors here are the rendered
+// ones only: a grey built-in consumes no rendered place, and a custom
+// the drag dropped above it takes the position of the next rendered
+// built-in. A posted position past the last rendered anchor lands
+// after it.
+func renumberPostedCustomSections(sections []models.CustomSection, renderedBuiltIns []string) []models.CustomSection {
+	if len(sections) == 0 {
+		return sections
+	}
+	ordered := slices.Clone(sections)
+	slices.SortStableFunc(ordered, func(a, b models.CustomSection) int { return a.Position - b.Position })
+	entries := make([]movableEntry, 0, len(renderedBuiltIns)+len(ordered))
+	next := 0
+	for place, anchor := range renderedBuiltIns {
+		for next < len(ordered) && ordered[next].Position <= place+1 {
+			entries = append(entries, movableEntry{custom: ordered[next]})
+			next++
+		}
+		entries = append(entries, movableEntry{builtIn: anchor})
+	}
+	for ; next < len(ordered); next++ {
+		entries = append(entries, movableEntry{custom: ordered[next]})
+	}
+	return renumberCustomSections(entries)
 }
 
 // parseCustomSectionDisplay reads one card's title and subtitle
-// visibility and size and its effects switch. Empty keeps the current
-// rendering (shown at 100% with the effects on); anything outside the
-// allowed values rejects the save, and sizes clamp to range. The single
-// switch sets both the texture and the dimming until the split
-// checkboxes land (Phase 3).
+// visibility and size and its texture and dimming checkboxes. The show
+// checkbox posts "1" when shown and nothing when hidden; the texture
+// and dimming checkboxes post "on" when the effect renders and nothing
+// when it does not. Empty sizes keep the 100% default, sizes clamp to
+// range, and an unexpected texture or dimming value rejects the save.
 func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, index int) (models.CustomSection, error) {
 	var display models.CustomSection
 	for _, vis := range []struct {
@@ -850,16 +886,7 @@ func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, i
 		{"title_show", &display.TitleHidden},
 		{"subtitle_show", &display.SubtitleHidden},
 	} {
-		raw := field(vis.name)
-		switch raw {
-		case "", "1":
-			*vis.target = false
-		case "0":
-			*vis.target = true
-		default:
-			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_%s_%d", vis.name, index), "value", raw)
-			return display, fiber.NewError(400, "invalid custom section visibility")
-		}
+		*vis.target = field(vis.name) != "1"
 	}
 	for _, size := range []struct {
 		name   string
@@ -881,15 +908,23 @@ func parseCustomSectionDisplay(field func(string) string, logger *slog.Logger, i
 			*size.target = models.ClampTextSize(pct)
 		}
 	}
-	raw := field("effects")
-	switch raw {
-	case "", "on":
-		display.TextureOff, display.DimmingOff = false, false
-	case "off":
-		display.TextureOff, display.DimmingOff = true, true
-	default:
-		logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_effects_%d", index), "value", raw)
-		return display, fiber.NewError(400, "invalid custom section effects")
+	for _, eff := range []struct {
+		name   string
+		target *bool
+	}{
+		{"texture", &display.TextureOff},
+		{"dimming", &display.DimmingOff},
+	} {
+		raw := field(eff.name)
+		switch raw {
+		case "":
+			*eff.target = true
+		case "on":
+			*eff.target = false
+		default:
+			logger.Warn("settings save rejected", "field", fmt.Sprintf("custom_section_%s_%d", eff.name, index), "value", raw)
+			return display, fiber.NewError(400, "invalid custom section effects")
+		}
 	}
 	return display, nil
 }
@@ -985,10 +1020,20 @@ func SaveSettings(c *fiber.Ctx) error {
 			}
 		}
 
+		// playlist: only a Spotify playlist URL is stored. A track,
+		// album, or artist URL has no playlist id and rejects the
+		// save, so the previous playlist stays untouched; an empty
+		// value clears the playlist.
+		if playlist := updated.SpotifyPlaylist; playlist != "" && spotifyPlaylistID(playlist) == "" {
+			logger.Warn("settings save rejected", "field", "spotify_playlist", "value", playlist)
+			return fiber.NewError(400, "invalid spotify playlist")
+		}
+
 		// text visibility and size: each built-in text has a show/hide
-		// select and a size in percent of its default. An empty field
-		// keeps the current rendering (shown at 100%); anything outside
-		// the allowed values rejects the save, and sizes clamp to range.
+		// checkbox and a size in percent of its default. The checkbox
+		// posts "1" when shown and nothing when hidden, so anything
+		// other than "1" — including a missing field — hides the text.
+		// An empty size keeps the 100% default and sizes clamp to range.
 		for _, vis := range []struct {
 			field  string
 			target *bool
@@ -1008,16 +1053,7 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"honeymoon_title_show", &updated.HoneymoonTitleHidden},
 			{"honeymoon_subtitle_show", &updated.HoneymoonSubtitleHidden},
 		} {
-			raw := strings.TrimSpace(c.FormValue(vis.field))
-			switch raw {
-			case "", "1":
-				*vis.target = false
-			case "0":
-				*vis.target = true
-			default:
-				logger.Warn("settings save rejected", "field", vis.field, "value", raw)
-				return fiber.NewError(400, "invalid "+vis.field)
-			}
+			*vis.target = strings.TrimSpace(c.FormValue(vis.field)) != "1"
 		}
 		for _, size := range []struct {
 			field  string
@@ -1051,29 +1087,37 @@ func SaveSettings(c *fiber.Ctx) error {
 				*size.target = models.ClampTextSize(pct)
 			}
 		}
-		// texture and dimming: one on/off select per surface until the
-		// split checkboxes land (Phase 3): "off" switches both the grain
-		// and the wash off, anything else keeps both on, as the single
-		// switch did before the split.
+		// texture and dimming: two checkboxes per surface, one per
+		// effect. A checked box posts "on" and the effect renders; a
+		// missing field means the effect does not render. Anything
+		// else rejects the save, as the old select did.
 		for _, eff := range []struct {
-			field   string
-			texture *bool
-			dimming *bool
+			field  string
+			target *bool
 		}{
-			{"landing_effects", &updated.LandingTextureOff, &updated.LandingDimmingOff},
-			{"registry_effects", &updated.RegistryTextureOff, &updated.RegistryDimmingOff},
-			{"letter_effects", &updated.LetterTextureOff, &updated.LetterDimmingOff},
-			{"venues_effects", &updated.VenuesTextureOff, &updated.VenuesDimmingOff},
-			{"soundtrack_effects", &updated.SoundtrackTextureOff, &updated.SoundtrackDimmingOff},
-			{"places_effects", &updated.PlacesTextureOff, &updated.PlacesDimmingOff},
-			{"honeymoon_effects", &updated.HoneymoonTextureOff, &updated.HoneymoonDimmingOff},
+			{"landing_texture", &updated.LandingTextureOff},
+			{"landing_dimming", &updated.LandingDimmingOff},
+			{"registry_texture", &updated.RegistryTextureOff},
+			{"registry_dimming", &updated.RegistryDimmingOff},
+			{"letter_texture", &updated.LetterTextureOff},
+			{"letter_dimming", &updated.LetterDimmingOff},
+			{"venues_texture", &updated.VenuesTextureOff},
+			{"venues_dimming", &updated.VenuesDimmingOff},
+			{"soundtrack_texture", &updated.SoundtrackTextureOff},
+			{"soundtrack_dimming", &updated.SoundtrackDimmingOff},
+			{"places_texture", &updated.PlacesTextureOff},
+			{"places_dimming", &updated.PlacesDimmingOff},
+			{"honeymoon_texture", &updated.HoneymoonTextureOff},
+			{"honeymoon_dimming", &updated.HoneymoonDimmingOff},
+			{"ceremony_texture", &updated.CeremonyTextureOff},
+			{"ceremony_dimming", &updated.CeremonyDimmingOff},
 		} {
 			raw := strings.TrimSpace(c.FormValue(eff.field))
 			switch raw {
-			case "", "on":
-				*eff.texture, *eff.dimming = false, false
-			case "off":
-				*eff.texture, *eff.dimming = true, true
+			case "":
+				*eff.target = true
+			case "on":
+				*eff.target = false
 			default:
 				logger.Warn("settings save rejected", "field", eff.field, "value", raw)
 				return fiber.NewError(400, "invalid "+eff.field)
@@ -1123,7 +1167,26 @@ func SaveSettings(c *fiber.Ctx) error {
 		if saved.HeroBackgrounds, parseErr = parseHeroBackgrounds(c, tx, logger, existingMediaIDs); parseErr != nil {
 			return parseErr
 		}
-		if saved.CustomSections, parseErr = parseCustomSections(c, tx, logger, existingMediaIDs); parseErr != nil {
+		// the rendered built-in anchors the posted custom positions
+		// count against: landing and venues always render, soundtrack
+		// needs a playlist URL, places and honeymoon need the map key
+		// and at least one place, registry needs the IBAN and the
+		// holder — the same grey rule the dashboard renders
+		// (movableDisabledMessage in templates/dashboard.templ).
+		renderedBuiltIns := []string{"landing", "venues"}
+		if spotifyPlaylistID(updated.SpotifyPlaylist) != "" {
+			renderedBuiltIns = append(renderedBuiltIns, "soundtrack")
+		}
+		if CartoEnabled() && len(saved.Places) > 0 {
+			renderedBuiltIns = append(renderedBuiltIns, "places")
+		}
+		if CartoEnabled() && len(saved.Honeymoon) > 0 {
+			renderedBuiltIns = append(renderedBuiltIns, "honeymoon")
+		}
+		if strings.TrimSpace(updated.BankAccountIBAN) != "" && strings.TrimSpace(updated.BankAccountHolder) != "" {
+			renderedBuiltIns = append(renderedBuiltIns, "registry")
+		}
+		if saved.CustomSections, parseErr = parseCustomSections(c, tx, logger, existingMediaIDs, renderedBuiltIns); parseErr != nil {
 			return parseErr
 		}
 

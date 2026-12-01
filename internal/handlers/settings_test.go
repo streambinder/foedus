@@ -173,6 +173,7 @@ func TestSaveSettingsRejections(t *testing.T) {
 	}{
 		{"invalid colour", func(f url.Values) { f.Set("envelope_color", "red") }},
 		{"invalid bg colour", func(f url.Values) { f.Set("home_bg_color", "#12345") }},
+		{"invalid size", func(f url.Values) { f.Set("hero_kicker_size", "big") }},
 		{"invalid ceremony image", func(f url.Values) { f.Set("ceremony_image", "data:image/png;base64,%%%") }},
 		{"foreign ceremony media", func(f url.Values) { f.Set("ceremony_media_id", "987") }},
 		{"place foreign media", func(f url.Values) { f.Set("place_name_0", "X"); f.Set("place_media_id_0", "987") }},
@@ -342,12 +343,12 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	form.Set("custom_section_header_it_0", "Foto")
 	form.Set("custom_section_header_en_0", "Photos")
 	form.Set("custom_section_desktop_0", pngDataURI(t, "photos"))
-	// display fields ride the same card: hidden title at 150%, subtitle
-	// at 80%, effects off
+	// display fields ride the same card: hidden title at 150%, shown
+	// subtitle at 80%, both effects off (unchecked boxes post nothing)
 	form.Set("custom_section_title_show_0", "0")
 	form.Set("custom_section_title_size_0", "150")
+	form.Set("custom_section_subtitle_show_0", "1")
 	form.Set("custom_section_subtitle_size_0", "80")
-	form.Set("custom_section_effects_0", "off")
 	status, _, _ := postForm(t, app, "/dashboard/settings", form)
 	if status != 302 {
 		t.Fatalf("header+image save: status %d, want 302", status)
@@ -423,9 +424,8 @@ func TestSaveSettingsCustomSectionDisplayRejections(t *testing.T) {
 		name   string
 		mutate func(form url.Values)
 	}{
-		{"invalid visibility", func(f url.Values) { f.Set("custom_section_title_show_0", "maybe") }},
 		{"invalid size", func(f url.Values) { f.Set("custom_section_subtitle_size_0", "big") }},
-		{"invalid effects", func(f url.Values) { f.Set("custom_section_effects_0", "dim") }},
+		{"invalid effects", func(f url.Values) { f.Set("custom_section_texture_0", "dim") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -715,5 +715,385 @@ func TestCollectExistingMediaIDs(t *testing.T) {
 	empty := collectExistingMediaIDs(models.Settings{}, templates.SettingsContent{})
 	if len(empty) != 0 {
 		t.Errorf("empty collection = %v", empty)
+	}
+}
+
+// customSectionCard adds one custom-section card to a settings form:
+// its position and its headers and bodies in both languages.
+func customSectionCard(form url.Values, index, position int, header, body string) {
+	form.Set("custom_section_position_"+strconv.Itoa(index), strconv.Itoa(position))
+	form.Set("custom_section_header_en_"+strconv.Itoa(index), header)
+	form.Set("custom_section_header_it_"+strconv.Itoa(index), header)
+	form.Set("custom_section_body_en_"+strconv.Itoa(index), body)
+	form.Set("custom_section_body_it_"+strconv.Itoa(index), body)
+}
+
+func TestSaveSettingsDisabledAccordionKeepsStoredValues(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, func(s *models.Settings) {
+		s.HeroKickerHidden = true
+		s.HeroKickerSize = 150
+		s.LandingTextureOff = true
+		s.LandingDimmingOff = false
+	})
+	if err := database.ReplaceHomepageLabels(database.DB, map[string]map[string]string{"en": {"home.ceremony": "The Rite"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ReplaceImpersonations(database.DB, []models.Impersonation{{Codename: "Nonna", Profile: "Grandmother of the groom"}}); err != nil {
+		t.Fatal(err)
+	}
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// the hidden inputs a disabled accordion renders, carrying the
+	// stored values: show "0", size 150, dimming "on", no texture
+	// input (off), the label override, and the gated chatbot rows
+	form := baseSettingsForm()
+	form.Set("hero_kicker_show", "0")
+	form.Set("hero_kicker_size", "150")
+	form.Set("landing_dimming", "on")
+	form.Set("homepage_label_en_home.ceremony", "The Rite")
+	form.Set("impersonation_codename_0", "Nonna")
+	form.Set("impersonation_profile_0", "Grandmother of the groom")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !saved.HeroKickerHidden || saved.HeroKickerSize != 150 || !saved.LandingTextureOff || saved.LandingDimmingOff {
+		t.Errorf("landing row = hidden %v size %d texture off %v dimming off %v, want true/150/true/false",
+			saved.HeroKickerHidden, saved.HeroKickerSize, saved.LandingTextureOff, saved.LandingDimmingOff)
+	}
+	labels, err := database.GetAllHomepageLabels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if labels["en"]["home.ceremony"] != "The Rite" {
+		t.Errorf("homepage labels = %+v", labels)
+	}
+	personas, err := database.GetImpersonations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(personas) != 1 || personas[0].Codename != "Nonna" || personas[0].Profile != "Grandmother of the groom" {
+		t.Errorf("impersonations = %+v", personas)
+	}
+}
+
+func TestSaveSettingsShowCheckbox(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// built-in row: checked shows; custom row: checked title shows
+	// and the unchecked subtitle hides
+	form := baseSettingsForm()
+	form.Set("hero_kicker_show", "1")
+	form.Set("venues_title_show", "1")
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 2, "Our story", "It all starts here.")
+	form.Set("custom_section_title_show_0", "1")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("checked save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HeroKickerHidden || saved.VenuesTitleHidden {
+		t.Errorf("kicker hidden %v venues title hidden %v, want both shown", saved.HeroKickerHidden, saved.VenuesTitleHidden)
+	}
+	sections, err := database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].TitleHidden || !sections[0].SubtitleHidden {
+		t.Errorf("custom display = %+v, want title shown subtitle hidden", sections)
+	}
+
+	// unchecking hides the built-in rows and the custom title too
+	form = baseSettingsForm()
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 2, "Our story", "It all starts here.")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("unchecked save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !saved.HeroKickerHidden || !saved.VenuesTitleHidden {
+		t.Errorf("kicker hidden %v venues title hidden %v, want both hidden", saved.HeroKickerHidden, saved.VenuesTitleHidden)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || !sections[0].TitleHidden {
+		t.Errorf("custom display after uncheck = %+v, want title hidden", sections)
+	}
+}
+
+func TestSaveSettingsTextureDimmingCheckboxes(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// built-in: landing texture on with dimming off, ceremony dimming
+	// on with texture off; custom: texture on with dimming off
+	form := baseSettingsForm()
+	form.Set("landing_texture", "on")
+	form.Set("ceremony_dimming", "on")
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 2, "Our story", "It all starts here.")
+	form.Set("custom_section_texture_0", "on")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("first save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LandingTextureOff || !saved.LandingDimmingOff {
+		t.Errorf("landing texture off %v dimming off %v, want false/true", saved.LandingTextureOff, saved.LandingDimmingOff)
+	}
+	if !saved.CeremonyTextureOff || saved.CeremonyDimmingOff {
+		t.Errorf("ceremony texture off %v dimming off %v, want true/false", saved.CeremonyTextureOff, saved.CeremonyDimmingOff)
+	}
+	sections, err := database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].TextureOff || !sections[0].DimmingOff {
+		t.Errorf("custom effects = %+v, want texture on dimming off", sections)
+	}
+
+	// the reverse: landing dimming on with texture off, ceremony
+	// texture on with dimming off, custom dimming on with texture off
+	form = baseSettingsForm()
+	form.Set("landing_dimming", "on")
+	form.Set("ceremony_texture", "on")
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 2, "Our story", "It all starts here.")
+	form.Set("custom_section_dimming_0", "on")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("second save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !saved.LandingTextureOff || saved.LandingDimmingOff {
+		t.Errorf("landing texture off %v dimming off %v, want true/false", saved.LandingTextureOff, saved.LandingDimmingOff)
+	}
+	if saved.CeremonyTextureOff || !saved.CeremonyDimmingOff {
+		t.Errorf("ceremony texture off %v dimming off %v, want false/true", saved.CeremonyTextureOff, saved.CeremonyDimmingOff)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || !sections[0].TextureOff || sections[0].DimmingOff {
+		t.Errorf("custom effects = %+v, want texture off dimming on", sections)
+	}
+
+	// an unexpected value rejects the save, built-in and custom
+	for _, tc := range []struct {
+		name  string
+		field string
+	}{
+		{"built-in texture", "landing_texture"},
+		{"custom dimming", "custom_section_dimming_0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			form := baseSettingsForm()
+			form.Set("custom_section_count", "1")
+			customSectionCard(form, 0, 2, "Our story", "It all starts here.")
+			form.Set(tc.field, "dim")
+			status, _, _ := postForm(t, app, "/dashboard/settings", form)
+			if status != 400 {
+				t.Errorf("status %d, want 400", status)
+			}
+		})
+	}
+}
+
+func TestSaveSettingsPlaylistValidation(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, func(s *models.Settings) {
+		s.SpotifyPlaylist = "https://open.spotify.com/playlist/seed123"
+	})
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// track, album, and artist URLs are refused and leave the
+	// previous playlist untouched
+	for _, raw := range []string{
+		"https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+		"https://open.spotify.com/album/1A2GTWGtFfWp7KSQTwWOyo",
+		"https://open.spotify.com/artist/06HL4z0CvFAxyc2i6Gvfo",
+	} {
+		form := baseSettingsForm()
+		form.Set("spotify_playlist", raw)
+		status, _, _ := postForm(t, app, "/dashboard/settings", form)
+		if status != 400 {
+			t.Errorf("playlist %q: status %d, want 400", raw, status)
+		}
+		saved, err := database.GetSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.SpotifyPlaylist != "https://open.spotify.com/playlist/seed123" {
+			t.Errorf("playlist %q: stored %q after rejection, want the seed", raw, saved.SpotifyPlaylist)
+		}
+	}
+
+	// a playlist URL saves and round-trips
+	form := baseSettingsForm()
+	form.Set("spotify_playlist", "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("playlist save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.SpotifyPlaylist != "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" {
+		t.Errorf("stored playlist = %q", saved.SpotifyPlaylist)
+	}
+
+	// an empty value clears the playlist
+	form = baseSettingsForm()
+	form.Set("spotify_playlist", "")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("clear save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.SpotifyPlaylist != "" {
+		t.Errorf("stored playlist = %q, want empty", saved.SpotifyPlaylist)
+	}
+}
+
+func TestSaveSettingsDragOrder(t *testing.T) {
+	// pin the map gate off, so places and honeymoon stay grey and the
+	// rendered anchors are landing, venues, soundtrack, registry
+	t.Setenv("CARTO_API_KEY", "")
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// a drag before landing stores position 1, and the homepage
+	// renders the custom section before landing
+	form := baseSettingsForm()
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 1, "Our story", "It all starts here.")
+	form.Set("custom_section_title_show_0", "1")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("before landing: status %d, want 302", status)
+	}
+	sections, err := database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].Position != 1 || sections[0].SortOrder != 0 {
+		t.Errorf("sections = %+v, want one at position 1 sort_order 0", sections)
+	}
+	status, _, body := get(t, app, "/")
+	if status != 200 {
+		t.Fatalf("home: status %d", status)
+	}
+	landingIdx := strings.Index(body, `id="landing"`)
+	customIdx := strings.Index(body, "Our story")
+	if customIdx < 0 || landingIdx < 0 || customIdx > landingIdx {
+		t.Errorf("custom section at %d, landing at %d, want the custom first", customIdx, landingIdx)
+	}
+
+	// a drag into a later gap stores the renumbered position and
+	// sort_order: a posted position past the last rendered anchor
+	// lands after registry instead of keeping the posted value
+	form = baseSettingsForm()
+	form.Set("custom_section_count", "2")
+	customSectionCard(form, 0, 2, "First gap", "First body.")
+	customSectionCard(form, 1, 6, "Last gap", "Last body.")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("later gap: status %d, want 302", status)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 2 || sections[0].HeaderEn != "First gap" || sections[0].Position != 2 || sections[0].SortOrder != 0 ||
+		sections[1].HeaderEn != "Last gap" || sections[1].Position != 5 || sections[1].SortOrder != 1 {
+		t.Errorf("sections = %+v, want positions 2/5 sort_order 0/1", sections)
+	}
+
+	// a second drag re-densifies: moving the trailing section into
+	// the soundtrack gap stores positions 2 and 3
+	form = baseSettingsForm()
+	form.Set("custom_section_count", "2")
+	customSectionCard(form, 0, 2, "First gap", "First body.")
+	customSectionCard(form, 1, 3, "Last gap", "Last body.")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("second drag: status %d, want 302", status)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 2 || sections[0].Position != 2 || sections[1].Position != 3 {
+		t.Errorf("sections = %+v, want positions 2/3", sections)
+	}
+
+	// two customs in one gap share the position with ascending
+	// sort_order
+	form = baseSettingsForm()
+	form.Set("custom_section_count", "2")
+	customSectionCard(form, 0, 2, "First gap", "First body.")
+	customSectionCard(form, 1, 2, "Second gap", "Second body.")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("shared gap: status %d, want 302", status)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 2 || sections[0].Position != 2 || sections[1].Position != 2 || sections[0].SortOrder != 0 || sections[1].SortOrder != 1 {
+		t.Errorf("sections = %+v, want positions 2/2 sort_order 0/1", sections)
+	}
+
+	// a custom dropped above a grey built-in takes the position of
+	// the next rendered built-in
+	form = baseSettingsForm()
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 4, "Grey gap", "Grey body.")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("grey gap: status %d, want 302", status)
+	}
+	sections, err = database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].Position != 4 || sections[0].SortOrder != 0 {
+		t.Errorf("sections = %+v, want position 4 sort_order 0", sections)
 	}
 }

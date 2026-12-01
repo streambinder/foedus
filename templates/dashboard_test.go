@@ -728,3 +728,37 @@ func TestGatedMessage(t *testing.T) {
 		t.Errorf("disabled gate message = %q, want the key message", got)
 	}
 }
+
+func TestPlaylistValidator(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	// a stored track URL: the validator and its inline error are in
+	// the render, so the dashboard shows it before any save
+	settings.SpotifyPlaylist = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"
+	out := renderSettings(t, settings, content, "en")
+	for _, want := range []string{
+		`id="spotify-playlist-error"`,
+		`data-error-message="Invalid playlist URL — paste a Spotify playlist URL."`,
+		`playlist\/([a-zA-Z0-9]+)`,
+		"validatePlaylist",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("playlist validator misses %q", want)
+		}
+	}
+
+	// the error message follows the dashboard language; templ
+	// escapes the apostrophe in the attribute, which the browser
+	// decodes back when the validator reads it
+	out = renderSettings(t, settings, content, "it")
+	if !strings.Contains(out, `data-error-message="URL playlist non valido — incolla l&#39;URL di una playlist Spotify."`) {
+		t.Error("playlist validator misses the Italian error message")
+	}
+
+	// a stored playlist URL renders the same validator: the error
+	// element stays hidden until an invalid value is typed
+	settings.SpotifyPlaylist = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+	out = renderSettings(t, settings, content, "en")
+	if !strings.Contains(out, `id="spotify-playlist-error"`) || !strings.Contains(out, "validatePlaylist") {
+		t.Error("playlist validator missing with a valid playlist stored")
+	}
+}
