@@ -337,7 +337,7 @@ func heroAnchorClass(anchor string) string {
 	}
 }
 
-templ CustomSection(section models.CustomSection, plan homeSectionPlan, lang string) {
+templ CustomSection(settings models.Settings, section models.CustomSection, plan homeSectionPlan, lang string) {
 	{{ header, subtitle, body, _ := customSectionText(section, lang) }}
 	{{ desktopMediaID, mobileMediaID := customSectionBackground(section) }}
 	{{ anchor := "#custom-" + strconv.Itoa(section.ID) }}
@@ -350,6 +350,12 @@ templ CustomSection(section models.CustomSection, plan homeSectionPlan, lang str
 				<img src={ heroFallbackImage(models.HeroBackground{DesktopMediaID: desktopMediaID, MobileMediaID: mobileMediaID}) } alt={ header } width="1600" height="1000" loading="lazy" decoding="async"/>
 			</picture>
 			<div class="vp-hero-background-wash" aria-hidden="true"></div>
+		} else {
+			// Without a custom background the section shows the default
+			// background, corner decorations included, like venues and
+			// registry.
+			@Flora(settings, "bl")
+			@Flora(settings, "tr")
 		}
 		if prev := prevAnchor(plan.order, anchor); prev != "" {
 			<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
@@ -390,7 +396,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		// customs merged; the arrows below all read their neighbours here.
 		{{ plan := planHomeSections(settings.SpotifyPlaylist, content.Places, content.Honeymoon, bankConfigured, content.CustomSections, lang) }}
 		for _, cs := range plan.before["#landing"] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 1: title -->
 		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-effects", settings.LandingEffectsOff)) }>
@@ -430,7 +436,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 		</section>
 		for _, cs := range plan.before["#venues"] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 2: ceremony & celebration -->
 		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-effects", settings.VenuesEffectsOff)) }>
@@ -576,7 +582,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 		</section>
 		for _, cs := range plan.before["#soundtrack"] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section: soundtrack (spotify collaborative playlist) -->
 		if hasSpotifyPlaylist(settings.SpotifyPlaylist) {
@@ -647,7 +653,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			</section>
 		}
 		for _, cs := range plan.before["#places"] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		if len(content.Places) > 0 || len(content.Honeymoon) > 0 {
 				<svg class="places-filter-defs" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
@@ -706,7 +712,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				</section>
 			}
 			for _, cs := range plan.before["#honeymoon"] {
-				@CustomSection(cs, plan, lang)
+				@CustomSection(settings, cs, plan, lang)
 			}
 			if len(content.Honeymoon) > 0 {
 				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-effects", settings.HoneymoonEffectsOff)) } data-story-map-section="honeymoon">
@@ -740,7 +746,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				</section>
 			}
 		for _, cs := range plan.before["#registry"] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section: registry / gifts -->
 		if bankConfigured {
@@ -879,7 +885,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			</section>
 		}
 		for _, cs := range plan.before[""] {
-			@CustomSection(cs, plan, lang)
+			@CustomSection(settings, cs, plan, lang)
 		}
 		if len(content.Accommodations) > 0 {
 			<dialog id="accommodations-modal" class="modal-overlay">

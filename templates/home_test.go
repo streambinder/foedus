@@ -424,6 +424,28 @@ func TestRenderHomeCustomSections(t *testing.T) {
 	if !strings.Contains(out, `<a href="#landing" class="vp-arrow vp-arrow-up"`) {
 		t.Error("custom section up arrow misses landing")
 	}
+	// a custom section without a background shows the default background
+	// with the corner decorations, like venues and registry; one with a
+	// background keeps its photo and no flora
+	for _, tc := range []struct {
+		id    string
+		flora bool
+	}{
+		{"custom-7", false},
+		{"custom-8", true},
+	} {
+		start := strings.Index(out, `id="`+tc.id+`"`)
+		if start < 0 {
+			t.Fatalf("custom section %s missing", tc.id)
+		}
+		end := strings.Index(out[start:], "</section>")
+		section := out[start : start+end]
+		for _, corner := range []string{"vp-flora-bl", "vp-flora-tr"} {
+			if has := strings.Contains(section, corner); has != tc.flora {
+				t.Errorf("section %s: flora %s present=%v, want %v", tc.id, corner, has, tc.flora)
+			}
+		}
+	}
 }
 
 func TestRenderHomeCustomSectionsLanguage(t *testing.T) {
