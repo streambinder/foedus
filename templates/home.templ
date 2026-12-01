@@ -74,8 +74,59 @@ func parkingJSON(spots []models.ParkingSpot) string {
 // plus, for each built-in anchor, the custom sections to render before it.
 // Customs past the last built-in ride under the empty key.
 type homeSectionPlan struct {
-	order  []string
-	before map[string][]models.CustomSection
+	order   []string
+	before  map[string][]models.CustomSection
+	anchors map[int]string
+}
+
+// accentReplacer folds accented Latin letters to their base letter for
+// slugs; anything it does not cover is treated as a word separator.
+var accentReplacer = strings.NewReplacer(
+	"à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a",
+	"è", "e", "é", "e", "ê", "e", "ë", "e",
+	"ì", "i", "í", "i", "î", "i", "ï", "i",
+	"ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ø", "o",
+	"ù", "u", "ú", "u", "û", "u", "ü", "u",
+	"ý", "y", "ÿ", "y",
+	"ñ", "n", "ç", "c", "ß", "ss", "æ", "ae", "œ", "oe",
+)
+
+// slugify turns a title into a URL-safe anchor slug: lowercased, accented
+// letters folded to their base, every other run of characters that cannot
+// appear in a slug collapsed to one hyphen, leading and trailing hyphens
+// trimmed. It returns "" when nothing slug-safe remains.
+func slugify(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	hyphen := true
+	for _, r := range accentReplacer.Replace(strings.ToLower(s)) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+			hyphen = false
+		default:
+			if !hyphen {
+				b.WriteRune('-')
+				hyphen = true
+			}
+		}
+	}
+	return strings.TrimRight(b.String(), "-")
+}
+
+// customSectionAnchor returns the href anchor of a custom section: the
+// slug of its English title, de-duplicated within the page plan, or the
+// legacy id anchor when the title yields no slug (a legacy row with no
+// English title). A plan built by hand has no anchors map, so the slug is
+// used as-is.
+func customSectionAnchor(plan homeSectionPlan, section models.CustomSection) string {
+	if anchor, ok := plan.anchors[section.ID]; ok {
+		return anchor
+	}
+	if slug := slugify(section.HeaderEn); slug != "" {
+		return "#" + slug
+	}
+	return "#custom-" + strconv.Itoa(section.ID)
 }
 
 // planHomeSections merges the custom sections into the rendered built-in
@@ -110,8 +161,24 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 	}
 	sort.SliceStable(visible, func(i, j int) bool { return visible[i].Position < visible[j].Position })
 	plan := homeSectionPlan{
-		order:  make([]string, 0, len(builtIns)+len(visible)),
-		before: make(map[string][]models.CustomSection),
+		order:   make([]string, 0, len(builtIns)+len(visible)),
+		before:  make(map[string][]models.CustomSection),
+		anchors: make(map[int]string, len(visible)),
+	}
+	// Anchors come from the English title slug; a repeated slug takes a
+	// numeric suffix so two sections never share one anchor.
+	seen := make(map[string]int)
+	assign := func(section models.CustomSection) string {
+		anchor := "#custom-" + strconv.Itoa(section.ID)
+		if slug := slugify(section.HeaderEn); slug != "" {
+			anchor = "#" + slug
+			if n := seen[slug]; n > 0 {
+				anchor = "#" + slug + "-" + strconv.Itoa(n+1)
+			}
+			seen[slug]++
+		}
+		plan.anchors[section.ID] = anchor
+		return anchor
 	}
 	next := 0
 	for place, anchor := range builtIns {
@@ -120,14 +187,14 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 		// landing and a position past the end renders after the last one.
 		for next < len(visible) && visible[next].Position <= place+1 {
 			plan.before[anchor] = append(plan.before[anchor], visible[next])
-			plan.order = append(plan.order, "#custom-"+strconv.Itoa(visible[next].ID))
+			plan.order = append(plan.order, assign(visible[next]))
 			next++
 		}
 		plan.order = append(plan.order, anchor)
 	}
 	for ; next < len(visible); next++ {
 		plan.before[""] = append(plan.before[""], visible[next])
-		plan.order = append(plan.order, "#custom-"+strconv.Itoa(visible[next].ID))
+		plan.order = append(plan.order, assign(visible[next]))
 	}
 	return plan
 }
@@ -340,8 +407,8 @@ func heroAnchorClass(anchor string) string {
 templ CustomSection(settings models.Settings, section models.CustomSection, plan homeSectionPlan, lang string) {
 	{{ header, subtitle, body, _ := customSectionText(section, lang) }}
 	{{ desktopMediaID, mobileMediaID := customSectionBackground(section) }}
-	{{ anchor := "#custom-" + strconv.Itoa(section.ID) }}
-	<section id={ "custom-" + strconv.Itoa(section.ID) } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.EffectsOff)) } style={ customSectionStyle(section) }>
+	{{ anchor := customSectionAnchor(plan, section) }}
+	<section id={ anchor[1:] } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.EffectsOff)) } style={ customSectionStyle(section) }>
 		if desktopMediaID > 0 || mobileMediaID > 0 {
 			<picture class="vp-hero-background-layer" aria-hidden="true">
 				if desktopMediaID > 0 {

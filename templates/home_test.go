@@ -398,8 +398,8 @@ func TestRenderHomeCustomSections(t *testing.T) {
 	}
 	out := render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
 	for _, want := range []string{
-		`id="custom-7"`,
-		`id="custom-8"`,
+		`id="extra"`,
+		`id="last"`,
 		`<h2 class="section-title">Extra</h2>`,
 		`<p class="custom-section-body">More</p>`,
 		`srcset="/media/51"`,
@@ -411,14 +411,14 @@ func TestRenderHomeCustomSections(t *testing.T) {
 	}
 	// position 2 sits between landing and venues; position 99 sits last
 	landing := strings.Index(out, `id="landing"`)
-	custom := strings.Index(out, `id="custom-7"`)
+	custom := strings.Index(out, `id="extra"`)
 	venues := strings.Index(out, `id="venues"`)
-	last := strings.Index(out, `id="custom-8"`)
+	last := strings.Index(out, `id="last"`)
 	if !(landing < custom && custom < venues && venues < last) {
 		t.Errorf("custom order wrong: landing %d custom %d venues %d last %d", landing, custom, venues, last)
 	}
 	// the arrows navigate through the custom section
-	if !strings.Contains(out, `<a href="#custom-7" class="vp-arrow vp-arrow-down"`) {
+	if !strings.Contains(out, `<a href="#extra" class="vp-arrow vp-arrow-down"`) {
 		t.Error("landing down arrow misses the custom section")
 	}
 	if !strings.Contains(out, `<a href="#landing" class="vp-arrow vp-arrow-up"`) {
@@ -431,8 +431,8 @@ func TestRenderHomeCustomSections(t *testing.T) {
 		id    string
 		flora bool
 	}{
-		{"custom-7", false},
-		{"custom-8", true},
+		{"extra", false},
+		{"last", true},
 	} {
 		start := strings.Index(out, `id="`+tc.id+`"`)
 		if start < 0 {
@@ -483,7 +483,7 @@ func TestRenderHomeCustomSectionBodyImage(t *testing.T) {
 		t.Errorf("body image missing or not below the body text: body %d image %d", body, image)
 	}
 	// a section with only a header and a body image renders, with no body paragraph
-	if !strings.Contains(out, `id="custom-12"`) || !strings.Contains(out, `src="/media/62"`) {
+	if !strings.Contains(out, `id="photos"`) || !strings.Contains(out, `src="/media/62"`) {
 		t.Error("header plus body image section missing")
 	}
 	if got := strings.Count(out, `<p class="custom-section-body">`); got != 1 {
@@ -506,13 +506,13 @@ func TestRenderHomeCustomSectionsEveryPosition(t *testing.T) {
 	}
 	out := render(t, Home(settings, content, items, claimed, true, false, true, "", false, i18n.NewT("en"), "en", OGMeta{}))
 	order := []string{
-		`id="custom-21"`, `id="landing"`,
-		`id="custom-22"`, `id="venues"`,
-		`id="custom-23"`, `id="soundtrack"`,
-		`id="custom-24"`, `id="places"`,
-		`id="custom-25"`, `id="honeymoon"`,
-		`id="custom-26"`, `id="registry"`,
-		`id="custom-27"`,
+		`id="before-landing"`, `id="landing"`,
+		`id="before-venues"`, `id="venues"`,
+		`id="before-soundtrack"`, `id="soundtrack"`,
+		`id="before-places"`, `id="places"`,
+		`id="before-honeymoon"`, `id="honeymoon"`,
+		`id="before-registry"`, `id="registry"`,
+		`id="past-the-end"`,
 	}
 	previous := -1
 	for _, want := range order {
@@ -536,7 +536,7 @@ func TestRenderHomeCustomHoneymoon(t *testing.T) {
 	// no honeymoon places: the built-in section stays hidden, the custom stands alone
 	content := HomeContent{CustomSections: []models.CustomSection{custom}}
 	out := render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
-	if !strings.Contains(out, `id="custom-10"`) {
+	if !strings.Contains(out, `id="our-honeymoon"`) {
 		t.Error("custom honeymoon section missing with no honeymoon places")
 	}
 	if strings.Contains(out, `id="honeymoon"`) {
@@ -546,7 +546,7 @@ func TestRenderHomeCustomHoneymoon(t *testing.T) {
 	// honeymoon places: both the custom and the built-in section render
 	content.Honeymoon = []models.Place{{Label: "Safari", Name: "Serengeti"}}
 	out = render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
-	if !strings.Contains(out, `id="custom-10"`) || !strings.Contains(out, `id="honeymoon"`) {
+	if !strings.Contains(out, `id="our-honeymoon"`) || !strings.Contains(out, `id="honeymoon"`) {
 		t.Error("custom and built-in honeymoon do not both render")
 	}
 }

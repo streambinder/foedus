@@ -1190,11 +1190,11 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 											<div class="grid custom-section-grid">
 												<div>
 													<label>Header (Italian)</label>
-													<input type="text" name={ fmt.Sprintf("custom_section_header_it_%d", idx) } class="custom-section-text" data-field="header_it" value={ section.HeaderIt }/>
+													<input type="text" name={ fmt.Sprintf("custom_section_header_it_%d", idx) } class="custom-section-text" data-field="header_it" value={ section.HeaderIt } required/>
 												</div>
 												<div>
 													<label>Header (English)</label>
-													<input type="text" name={ fmt.Sprintf("custom_section_header_en_%d", idx) } class="custom-section-text" data-field="header_en" value={ section.HeaderEn }/>
+													<input type="text" name={ fmt.Sprintf("custom_section_header_en_%d", idx) } class="custom-section-text" data-field="header_en" value={ section.HeaderEn } required/>
 												</div>
 												<div>
 													<label>Subtitle (Italian)</label>
@@ -1338,11 +1338,11 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 									<div class="grid custom-section-grid">
 										<div>
 											<label>Header (Italian)</label>
-											<input type="text" name="custom_section_header_it___INDEX__" class="custom-section-text" data-field="header_it"/>
+											<input type="text" name="custom_section_header_it___INDEX__" class="custom-section-text" data-field="header_it" required/>
 										</div>
 										<div>
 											<label>Header (English)</label>
-											<input type="text" name="custom_section_header_en___INDEX__" class="custom-section-text" data-field="header_en"/>
+											<input type="text" name="custom_section_header_en___INDEX__" class="custom-section-text" data-field="header_en" required/>
 										</div>
 										<div>
 											<label>Subtitle (Italian)</label>
