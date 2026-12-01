@@ -2100,11 +2100,11 @@ dialog.modal-overlay:not([open]) .modal-box {
 }
 
 /* the description lives inside the coordinate tile, between the icon
-   and the button, and follows the gift subtitle dashboard controls: it
-   keeps the section-subtitle class, so the dashboard gift subtitle
-   scale still applies on top of the 1.35em base size. */
+   and the button. The size is a flat 1.35em on purpose: multiplying by
+   the gift subtitle dashboard scale would render it at 1.35em times
+   the dashboard value (2.3em at the current 170%), not 1.35em. */
 .vp-registry .section-subtitle.gift-coordinate-description {
-  font-size: calc(1.35em * var(--gift-subtitle-scale, 1));
+  font-size: 1.35em;
   text-align: center;
   padding: 0 var(--sp-4);
 }
@@ -2150,7 +2150,7 @@ dialog.modal-overlay:not([open]) .modal-box {
   content-visibility: visible;
 }
 
-.gift-flip-front {
+.gift-coordinate-tile {
   padding: 30px;
 }
 
