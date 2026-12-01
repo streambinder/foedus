@@ -43,7 +43,7 @@ func TestRenderToNonBufferWriter(t *testing.T) {
 		{"text row", textDisplayRow("venues_title", "Venues title", false, 100), `name="venues_title_show"`},
 		{"effects row", effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", false), `name="venues_effects"`},
 		{"home", Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}), "Davide"},
-		{"custom section", CustomSection(models.CustomSection{ID: 7, Position: 2, HeaderEn: "Extra", BodyEn: "More"}, customPlan, "en"), `<h2 class="section-title">Extra</h2>`},
+		{"custom section", CustomSection(settings, models.CustomSection{ID: 7, Position: 2, HeaderEn: "Extra", BodyEn: "More"}, customPlan, "en"), `<h2 class="section-title">Extra</h2>`},
 		{"settings results", SettingsResults(dashSettings, dashContent, "csrf", "", i18n.NewT("en"), "en"), `name="venues_title_show"`},
 		{"dashboard", Dashboard(dashSettings, dashContent, guests, nil, 1, 1, 0, 0, nil, 1, 1, nil, invitations, invitations, 1, 1, "", nil, nil, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, "", "csrf", "", "", i18n.NewT("en"), "en"), "Ada"},
 	}

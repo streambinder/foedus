@@ -167,11 +167,11 @@ func TestRenderWriteErrorSweeps(t *testing.T) {
 	// in the parent buffer, so only a direct sweep walks every one of
 	// its write-error returns, including the buffer-release path
 	customPlan := planHomeSections("", nil, nil, false, homeContent.CustomSections, "en")
-	sweepComponent(t, "custom section full", CustomSection(homeContent.CustomSections[0], customPlan, "en"))
-	sweepComponent(t, "custom section plain", CustomSection(homeContent.CustomSections[2], customPlan, "en"))
+	sweepComponent(t, "custom section full", CustomSection(homeSettings, homeContent.CustomSections[0], customPlan, "en"))
+	sweepComponent(t, "custom section plain", CustomSection(homeSettings, homeContent.CustomSections[2], customPlan, "en"))
 	// the body-image shape: without it the sweep never fails inside the
 	// <img> writes of the body image
-	sweepComponent(t, "custom section body image", CustomSection(models.CustomSection{ID: 11, Position: 6, HeaderEn: "Body image", BodyMediaID: 45}, customPlan, "en"))
+	sweepComponent(t, "custom section body image", CustomSection(homeSettings, models.CustomSection{ID: 11, Position: 6, HeaderEn: "Body image", BodyMediaID: 45}, customPlan, "en"))
 
 	inv, invPolls := invitationFixtures()
 	sweepComponent(t, "invitation form", Invitation(inv, fullSettings(), invPolls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", ""))
