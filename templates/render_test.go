@@ -23,6 +23,50 @@ func render(t *testing.T, component templ.Component) string {
 
 func boolPtr(v bool) *bool { return &v }
 
+// hasClass reports whether the space-separated class list carries name as
+// a whole token.
+func hasClass(classes, name string) bool {
+	return strings.Contains(" "+classes+" ", " "+name+" ")
+}
+
+// elementClasses returns the class attribute of the first element whose
+// opening tag carries the given id attribute.
+func elementClasses(t *testing.T, out, id string) string {
+	t.Helper()
+	idx := strings.Index(out, `id="`+id+`"`)
+	if idx < 0 {
+		t.Fatalf("rendered output missing id %q", id)
+	}
+	rest := out[idx:]
+	classIdx := strings.Index(rest, `class="`)
+	if classIdx < 0 {
+		t.Fatalf("element %q carries no class attribute", id)
+	}
+	rest = rest[classIdx+len(`class="`):]
+	end := strings.Index(rest, `"`)
+	if end < 0 {
+		t.Fatalf("element %q has an unterminated class attribute", id)
+	}
+	return rest[:end]
+}
+
+// firstSectionClasses returns the class attribute of the first <section>
+// tag in the output.
+func firstSectionClasses(t *testing.T, out string) string {
+	t.Helper()
+	const marker = `<section class="`
+	idx := strings.Index(out, marker)
+	if idx < 0 {
+		t.Fatal("rendered output has no section")
+	}
+	rest := out[idx+len(marker):]
+	end := strings.Index(rest, `"`)
+	if end < 0 {
+		t.Fatal("section has an unterminated class attribute")
+	}
+	return rest[:end]
+}
+
 // nonBufferWriter is an io.Writer around a bytes.Buffer that is not itself
 // a *bytes.Buffer: rendering to it takes templ's pooled-buffer path, the
 // one production takes with the HTTP response writer, and releases the
@@ -168,6 +212,38 @@ func TestRenderCeremony(t *testing.T) {
 	out = render(t, Ceremony(models.Settings{}, i18n.NewT("en"), "en", OGMeta{}))
 	if strings.Contains(out, "venues-pair") {
 		t.Error("empty ceremony rendered the venues block")
+	}
+}
+
+func TestRenderCeremonyEffectsSplit(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		textureOff, dimmingOff bool
+	}{
+		{"both on", false, false},
+		{"texture off only", true, false},
+		{"dimming off only", false, true},
+		{"both off", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := fullSettings()
+			settings.CeremonyTextureOff = tc.textureOff
+			settings.CeremonyDimmingOff = tc.dimmingOff
+			out := render(t, Ceremony(settings, i18n.NewT("en"), "en", OGMeta{}))
+			classes := firstSectionClasses(t, out)
+			if !hasClass(classes, "ceremony-standalone") {
+				t.Fatalf("first section is not the ceremony section: %q", classes)
+			}
+			if hasClass(classes, "vp-section-no-texture") != tc.textureOff {
+				t.Errorf("ceremony classes %q carry vp-section-no-texture, want %v", classes, tc.textureOff)
+			}
+			if hasClass(classes, "vp-section-no-dimming") != tc.dimmingOff {
+				t.Errorf("ceremony classes %q carry vp-section-no-dimming, want %v", classes, tc.dimmingOff)
+			}
+			if strings.Contains(out, "vp-section-no-effects") {
+				t.Error("ceremony carries the combined no-effects class")
+			}
+		})
 	}
 }
 
@@ -396,8 +472,8 @@ func TestRenderInvitationTextToggles(t *testing.T) {
 			t.Errorf("default invitation missing %q", want)
 		}
 	}
-	if strings.Contains(out, "letter-effects-off") {
-		t.Error("default invitation carries the letter-effects-off class")
+	if strings.Contains(out, "letter-texture-off") || strings.Contains(out, "letter-dimming-off") {
+		t.Error("default invitation carries a letter no-effects class")
 	}
 
 	// hidden texts disappear from the letter hero and the effects switch
@@ -424,8 +500,11 @@ func TestRenderInvitationTextToggles(t *testing.T) {
 	if !strings.Contains(out, "--hero-kicker-scale:1.5;") {
 		t.Error("sized invitation misses the kicker scale")
 	}
-	if !strings.Contains(out, "letter-effects-off") {
-		t.Error("invitation with effects off misses the letter-effects-off class")
+	if !strings.Contains(out, "letter-texture-off") {
+		t.Error("invitation with effects off misses the letter-texture-off class")
+	}
+	if !strings.Contains(out, "letter-dimming-off") {
+		t.Error("invitation with effects off misses the letter-dimming-off class")
 	}
 }
 
