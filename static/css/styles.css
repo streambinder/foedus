@@ -2162,9 +2162,16 @@ dialog.modal-overlay:not([open]) .modal-box {
 
 /* the body grows to fill the face (flex: 1), so centring the face alone
    leaves the IBAN and beneficiary anchored at the top: centre the body
-   content instead. */
+   content instead. The copy button's margin-top: auto would absorb all
+   the free space first and pin the button to the bottom, so it is
+   neutralised on the back face only; the front keeps it, which is what
+   holds the Regalo button at the bottom of the front face. */
 .gift-flip-back .gift-tile-body {
   justify-content: center;
+}
+
+.gift-flip-back .gift-tile-btn {
+  margin-top: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
