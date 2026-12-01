@@ -257,8 +257,14 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 		got.HoneymoonTitleSize != models.DefaultTextSize || got.HoneymoonSubtitleSize != models.DefaultTextSize {
 		t.Errorf("seeded sizes = %+v, want all %d", got, models.DefaultTextSize)
 	}
-	if got.LandingEffectsOff || got.RegistryEffectsOff || got.LetterEffectsOff ||
-		got.VenuesEffectsOff || got.SoundtrackEffectsOff || got.PlacesEffectsOff || got.HoneymoonEffectsOff {
+	if got.LandingTextureOff || got.LandingDimmingOff ||
+		got.RegistryTextureOff || got.RegistryDimmingOff ||
+		got.LetterTextureOff || got.LetterDimmingOff ||
+		got.VenuesTextureOff || got.VenuesDimmingOff ||
+		got.SoundtrackTextureOff || got.SoundtrackDimmingOff ||
+		got.PlacesTextureOff || got.PlacesDimmingOff ||
+		got.HoneymoonTextureOff || got.HoneymoonDimmingOff ||
+		got.CeremonyTextureOff || got.CeremonyDimmingOff {
 		t.Errorf("seeded effects-off flags = %+v, want all on", got)
 	}
 
@@ -272,9 +278,15 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 		SoundtrackTitleSize: 80, SoundtrackSubtitleHidden: true,
 		PlacesTitleHidden: true, PlacesSubtitleSize: 150,
 		HoneymoonTitleSize: 120, HoneymoonSubtitleHidden: true,
-		LandingEffectsOff: true, LetterEffectsOff: true,
-		VenuesEffectsOff: true, SoundtrackEffectsOff: true,
-		PlacesEffectsOff: true, HoneymoonEffectsOff: true,
+		// every split state across the surfaces: texture off only,
+		// dimming off only, both off, and both on.
+		LandingTextureOff:  true,
+		RegistryTextureOff: true, RegistryDimmingOff: true,
+		LetterDimmingOff: true,
+		VenuesTextureOff: true, VenuesDimmingOff: true,
+		PlacesTextureOff:    true,
+		HoneymoonDimmingOff: true,
+		CeremonyTextureOff:  true,
 	}
 	if err := UpdateSettings(DB, want); err != nil {
 		t.Fatal(err)
@@ -290,8 +302,14 @@ func TestSettingsTextDisplayRoundTrip(t *testing.T) {
 		got.SoundtrackTitleHidden || got.SoundtrackTitleSize != 80 || !got.SoundtrackSubtitleHidden ||
 		!got.PlacesTitleHidden || got.PlacesSubtitleHidden || got.PlacesSubtitleSize != 150 ||
 		got.HoneymoonTitleHidden || got.HoneymoonTitleSize != 120 || !got.HoneymoonSubtitleHidden ||
-		!got.LandingEffectsOff || got.RegistryEffectsOff || !got.LetterEffectsOff ||
-		!got.VenuesEffectsOff || !got.SoundtrackEffectsOff || !got.PlacesEffectsOff || !got.HoneymoonEffectsOff {
+		!got.LandingTextureOff || got.LandingDimmingOff ||
+		!got.RegistryTextureOff || !got.RegistryDimmingOff ||
+		got.LetterTextureOff || !got.LetterDimmingOff ||
+		!got.VenuesTextureOff || !got.VenuesDimmingOff ||
+		got.SoundtrackTextureOff || got.SoundtrackDimmingOff ||
+		!got.PlacesTextureOff || got.PlacesDimmingOff ||
+		got.HoneymoonTextureOff || !got.HoneymoonDimmingOff ||
+		!got.CeremonyTextureOff || got.CeremonyDimmingOff {
 		t.Errorf("text display round-tripped as %+v, want %+v", got, want)
 	}
 }

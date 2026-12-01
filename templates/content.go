@@ -28,4 +28,8 @@ type SettingsContent struct {
 	HeroBackgrounds []models.HeroBackground
 	CustomSections  []models.CustomSection
 	HomepageLabels  map[string]map[string]string
+	// Environment gates for the dashboard accordions: the maps need a
+	// CARTO_API_KEY, the chatbot an OPENROUTER_API_KEY.
+	MapsEnabled bool
+	ChatEnabled bool
 }

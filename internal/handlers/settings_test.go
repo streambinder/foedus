@@ -359,7 +359,7 @@ func TestSaveSettingsCustomSections(t *testing.T) {
 	if len(sections) != 1 || sections[0].HeaderEn != "Photos" || sections[0].DesktopMediaID == 0 {
 		t.Errorf("sections after header+image save = %+v", sections)
 	}
-	if !sections[0].TitleHidden || sections[0].TitleSize != 150 || sections[0].SubtitleHidden || sections[0].SubtitleSize != 80 || !sections[0].EffectsOff {
+	if !sections[0].TitleHidden || sections[0].TitleSize != 150 || sections[0].SubtitleHidden || sections[0].SubtitleSize != 80 || (!sections[0].TextureOff || !sections[0].DimmingOff) {
 		t.Errorf("sections after header+image save display = %+v, want hidden 150 shown 80 off", sections[0])
 	}
 

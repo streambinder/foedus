@@ -160,10 +160,18 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 		}
 	}
 	sort.SliceStable(visible, func(i, j int) bool { return visible[i].Position < visible[j].Position })
+	return mergeCustomSections(builtIns, visible)
+}
+
+// mergeCustomSections places the sorted custom sections into the built-in
+// order: a custom with position P renders before the built-in at rendered
+// place P, and a position past the last built-in renders after it. Ties
+// keep the slice order the customs arrive in.
+func mergeCustomSections(builtIns []string, customs []models.CustomSection) homeSectionPlan {
 	plan := homeSectionPlan{
-		order:   make([]string, 0, len(builtIns)+len(visible)),
+		order:   make([]string, 0, len(builtIns)+len(customs)),
 		before:  make(map[string][]models.CustomSection),
-		anchors: make(map[int]string, len(visible)),
+		anchors: make(map[int]string, len(customs)),
 	}
 	// Anchors come from the English title slug; a repeated slug takes a
 	// numeric suffix so two sections never share one anchor.
@@ -185,18 +193,32 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 		// rendered places are 1-based; a position at or below the place
 		// renders before this built-in, so position 1 renders before
 		// landing and a position past the end renders after the last one.
-		for next < len(visible) && visible[next].Position <= place+1 {
-			plan.before[anchor] = append(plan.before[anchor], visible[next])
-			plan.order = append(plan.order, assign(visible[next]))
+		for next < len(customs) && customs[next].Position <= place+1 {
+			plan.before[anchor] = append(plan.before[anchor], customs[next])
+			plan.order = append(plan.order, assign(customs[next]))
 			next++
 		}
 		plan.order = append(plan.order, anchor)
 	}
-	for ; next < len(visible); next++ {
-		plan.before[""] = append(plan.before[""], visible[next])
-		plan.order = append(plan.order, assign(visible[next]))
+	for ; next < len(customs); next++ {
+		plan.before[""] = append(plan.before[""], customs[next])
+		plan.order = append(plan.order, assign(customs[next]))
 	}
 	return plan
+}
+
+// planDashboardSections merges the custom sections into the full six-anchor
+// built-in order for the dashboard: unlike planHomeSections, which keeps
+// only the built-ins that render, the dashboard lists every built-in,
+// greyed or not, so the admin sees and drags against the whole homepage.
+// Every custom section is listed, whether or not it renders in a
+// language. Ties at one position keep the dashboard form order.
+func planDashboardSections(customs []models.CustomSection) homeSectionPlan {
+	builtIns := []string{"#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	ordered := make([]models.CustomSection, len(customs))
+	copy(ordered, customs)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Position < ordered[j].Position })
+	return mergeCustomSections(builtIns, ordered)
 }
 
 // prevAnchor returns the anchor before the given one in the order, or the
@@ -408,7 +430,7 @@ templ CustomSection(settings models.Settings, section models.CustomSection, plan
 	{{ header, subtitle, body, _ := customSectionText(section, lang) }}
 	{{ desktopMediaID, mobileMediaID := customSectionBackground(section) }}
 	{{ anchor := customSectionAnchor(plan, section) }}
-	<section id={ anchor[1:] } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.EffectsOff)) } style={ customSectionStyle(section) }>
+	<section id={ anchor[1:] } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.TextureOff && section.DimmingOff)) } style={ customSectionStyle(section) }>
 		if desktopMediaID > 0 || mobileMediaID > 0 {
 			<picture class="vp-hero-background-layer" aria-hidden="true">
 				if desktopMediaID > 0 {
@@ -466,7 +488,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 1: title -->
-		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-effects", settings.LandingEffectsOff)) }>
+		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-effects", settings.LandingTextureOff && settings.LandingDimmingOff)) }>
 			if content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0 {
 				<picture class="vp-hero-background-layer" aria-hidden="true">
 					if content.HeroBackground.DesktopMediaID > 0 {
@@ -506,7 +528,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 2: ceremony & celebration -->
-		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-effects", settings.VenuesEffectsOff)) }>
+		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-effects", settings.VenuesTextureOff && settings.VenuesDimmingOff)) }>
 			@Flora(settings, "bl")
 			@Flora(settings, "tr")
 			if prev := prevAnchor(plan.order, "#venues"); prev != "" {
@@ -653,7 +675,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: soundtrack (spotify collaborative playlist) -->
 		if hasSpotifyPlaylist(settings.SpotifyPlaylist) {
-			<section id="soundtrack" class={ templ.Classes("vp-section", "vp-soundtrack", templ.KV("vp-section-no-effects", settings.SoundtrackEffectsOff)) }>
+			<section id="soundtrack" class={ templ.Classes("vp-section", "vp-soundtrack", templ.KV("vp-section-no-effects", settings.SoundtrackTextureOff && settings.SoundtrackDimmingOff)) }>
 				if prev := prevAnchor(plan.order, "#soundtrack"); prev != "" {
 					<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label={ t("home.ceremony") }>
 						<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -736,7 +758,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 			<!-- section: places -->
 			if len(content.Places) > 0 {
-				<section id="places" class={ templ.Classes("vp-section", "vp-places", templ.KV("vp-section-no-effects", settings.PlacesEffectsOff)) } data-story-map-section="places">
+				<section id="places" class={ templ.Classes("vp-section", "vp-places", templ.KV("vp-section-no-effects", settings.PlacesTextureOff && settings.PlacesDimmingOff)) } data-story-map-section="places">
 					if prev := prevAnchor(plan.order, "#places"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -782,7 +804,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				@CustomSection(settings, cs, plan, lang)
 			}
 			if len(content.Honeymoon) > 0 {
-				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-effects", settings.HoneymoonEffectsOff)) } data-story-map-section="honeymoon">
+				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-effects", settings.HoneymoonTextureOff && settings.HoneymoonDimmingOff)) } data-story-map-section="honeymoon">
 					if prev := prevAnchor(plan.order, "#honeymoon"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -817,7 +839,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: registry / gifts -->
 		if bankConfigured {
-			<section id="registry" class={ templ.Classes("vp-section", "vp-registry", templ.KV("vp-section-no-effects", settings.RegistryEffectsOff)) }>
+			<section id="registry" class={ templ.Classes("vp-section", "vp-registry", templ.KV("vp-section-no-effects", settings.RegistryTextureOff && settings.RegistryDimmingOff)) }>
 				@Flora(settings, "bl")
 				@Flora(settings, "tr")
 				if prev := prevAnchor(plan.order, "#registry"); prev != "" {

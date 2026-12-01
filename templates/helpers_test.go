@@ -406,6 +406,54 @@ func TestSlugify(t *testing.T) {
 	}
 }
 
+func TestPlanDashboardSections(t *testing.T) {
+	// no customs: every built-in appears, even the ones that do not
+	// render without a playlist, places, or bank details
+	plan := planDashboardSections(nil)
+	want := []string{"#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("base order = %v, want %v", got, want)
+	}
+
+	// a custom at position 1 renders before landing; one past the end
+	// renders last
+	customs := []models.CustomSection{
+		{ID: 8, Position: 1, HeaderEn: "First", BodyEn: "First body"},
+		{ID: 9, Position: 99, HeaderEn: "Last", BodyEn: "Last body"},
+	}
+	plan = planDashboardSections(customs)
+	want = []string{"#first", "#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry", "#last"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("edges order = %v, want %v", got, want)
+	}
+	if got := plan.before["#landing"]; len(got) != 1 || got[0].ID != 8 {
+		t.Errorf("before landing = %+v, want the first custom", got)
+	}
+	if got := plan.before[""]; len(got) != 1 || got[0].ID != 9 {
+		t.Errorf("past end = %+v, want the last custom", got)
+	}
+
+	// a tie at one position keeps the dashboard form order
+	customs = []models.CustomSection{
+		{ID: 11, Position: 2, HeaderEn: "Second", BodyEn: "Second body"},
+		{ID: 10, Position: 2, HeaderEn: "First", BodyEn: "First body"},
+	}
+	plan = planDashboardSections(customs)
+	want = []string{"#landing", "#second", "#first", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("tie order = %v, want %v", got, want)
+	}
+
+	// a section invisible in a language is still listed: the dashboard
+	// edits every custom section, whatever it renders as
+	customs = []models.CustomSection{{ID: 12, Position: 2, HeaderIt: "Solo italiano", BodyIt: "Testo"}}
+	plan = planDashboardSections(customs)
+	want = []string{"#landing", "#custom-12", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("italian-only order = %v, want %v", got, want)
+	}
+}
+
 func TestCustomSectionTextAndBackground(t *testing.T) {
 	section := models.CustomSection{
 		HeaderIt: "Titolo", SubtitleIt: "Sottotitolo", BodyIt: "Corpo",

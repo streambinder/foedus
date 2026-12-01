@@ -814,7 +814,7 @@ func TestCustomSectionsRoundTrip(t *testing.T) {
 	if err := ReplaceCustomSections(DB, []models.CustomSection{
 		{
 			Position: 2, HeaderIt: "Luna di miele", HeaderEn: "Honeymoon", BodyIt: "Il viaggio", DesktopMediaID: 0, MobileMediaID: 0, BodyMediaID: bodyMediaID,
-			TitleHidden: true, TitleSize: 150, SubtitleSize: 80, EffectsOff: true,
+			TitleHidden: true, TitleSize: 150, SubtitleSize: 80, TextureOff: true, DimmingOff: true,
 		},
 		{Position: 5, HeaderIt: "Foto", HeaderEn: "Photos", SubtitleIt: "I ricordi", BodyEn: "Memories"},
 	}); err != nil {
@@ -839,10 +839,10 @@ func TestCustomSectionsRoundTrip(t *testing.T) {
 	// display settings ride the section row: shown at 100% with the
 	// effects on unless overridden, and a deleted section takes its
 	// display settings with it.
-	if !got[0].TitleHidden || got[0].TitleSize != 150 || got[0].SubtitleHidden || got[0].SubtitleSize != 80 || !got[0].EffectsOff {
-		t.Errorf("custom section display = %+v, want hidden 150 shown 80 off", got[0])
+	if !got[0].TitleHidden || got[0].TitleSize != 150 || got[0].SubtitleHidden || got[0].SubtitleSize != 80 || !got[0].TextureOff || !got[0].DimmingOff {
+		t.Errorf("custom section display = %+v, want hidden 150 shown 80 both off", got[0])
 	}
-	if got[1].TitleHidden || got[1].TitleSize != 0 || got[1].SubtitleHidden || got[1].SubtitleSize != 0 || got[1].EffectsOff {
+	if got[1].TitleHidden || got[1].TitleSize != 0 || got[1].SubtitleHidden || got[1].SubtitleSize != 0 || got[1].TextureOff || got[1].DimmingOff {
 		t.Errorf("untouched custom section display = %+v, want the zero-value defaults", got[1])
 	}
 
@@ -855,6 +855,64 @@ func TestCustomSectionsRoundTrip(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("wiped custom sections = %+v", got)
+	}
+}
+
+// The texture and dimming switches round-trip independently, and a section
+// written before the split — inserted without the new columns, so they
+// stay at their defaults — reads back with both effects on.
+func TestCustomSectionsTextureDimmingRoundTrip(t *testing.T) {
+	newTestDB(t)
+
+	if err := ReplaceCustomSections(DB, []models.CustomSection{
+		{Position: 1, HeaderEn: "Texture off", BodyEn: "Body", TextureOff: true},
+		{Position: 2, HeaderEn: "Dimming off", BodyEn: "Body", DimmingOff: true},
+		{Position: 3, HeaderEn: "Both off", BodyEn: "Body", TextureOff: true, DimmingOff: true},
+		{Position: 4, HeaderEn: "Both on", BodyEn: "Body"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 4 {
+		t.Fatalf("custom sections = %+v, want four", got)
+	}
+	want := []struct {
+		texture, dimming bool
+	}{
+		{true, false},
+		{false, true},
+		{true, true},
+		{false, false},
+	}
+	for i, w := range want {
+		if got[i].TextureOff != w.texture || got[i].DimmingOff != w.dimming {
+			t.Errorf("section %d texture off %v dimming off %v, want %v/%v",
+				i, got[i].TextureOff, got[i].DimmingOff, w.texture, w.dimming)
+		}
+	}
+
+	// a row written before the split carries no values for the new columns
+	if _, err := DB.Exec(`INSERT INTO custom_sections (position, header_en, body_en) VALUES (5, 'Old', 'Body')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 5 {
+		t.Fatalf("custom sections = %+v, want five", got)
+	}
+	var old *models.CustomSection
+	for i := range got {
+		if got[i].HeaderEn == "Old" {
+			old = &got[i]
+		}
+	}
+	if old == nil || old.TextureOff || old.DimmingOff {
+		t.Errorf("pre-split section = %+v, want both effects on", old)
 	}
 }
 

@@ -163,17 +163,27 @@ type Settings struct {
 	HoneymoonTitleSize       int
 	HoneymoonSubtitleHidden  bool
 	HoneymoonSubtitleSize    int
-	// Texture and dimming switches, one per surface: the landing and gift
-	// sections of the homepage, and the whole invitation page. Off means
-	// the grain texture and the background dimming wash are not rendered.
-	// False (on) is the default and the zero value.
-	LandingEffectsOff    bool
-	RegistryEffectsOff   bool
-	LetterEffectsOff     bool
-	VenuesEffectsOff     bool
-	SoundtrackEffectsOff bool
-	PlacesEffectsOff     bool
-	HoneymoonEffectsOff  bool
+	// Texture and dimming switches, one pair per surface: the landing and
+	// gift sections of the homepage, the invitation letter, and the
+	// ceremony page. Off means the grain texture (texture off) or the
+	// background dimming wash (dimming off) is not rendered. False (on)
+	// is the default and the zero value.
+	LandingTextureOff    bool
+	LandingDimmingOff    bool
+	RegistryTextureOff   bool
+	RegistryDimmingOff   bool
+	LetterTextureOff     bool
+	LetterDimmingOff     bool
+	VenuesTextureOff     bool
+	VenuesDimmingOff     bool
+	SoundtrackTextureOff bool
+	SoundtrackDimmingOff bool
+	PlacesTextureOff     bool
+	PlacesDimmingOff     bool
+	HoneymoonTextureOff  bool
+	HoneymoonDimmingOff  bool
+	CeremonyTextureOff   bool
+	CeremonyDimmingOff   bool
 }
 
 func (s Settings) IsConfigured() bool {
@@ -278,7 +288,8 @@ type CustomSection struct {
 	TitleSize      int
 	SubtitleHidden bool
 	SubtitleSize   int
-	EffectsOff     bool
+	TextureOff     bool
+	DimmingOff     bool
 }
 
 type Guest struct {

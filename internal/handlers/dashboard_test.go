@@ -237,9 +237,9 @@ func TestSaveSettingsTextDisplay(t *testing.T) {
 		t.Errorf("gift title hidden %v subtitle hidden %v size %d, want true/false/130",
 			saved.GiftTitleHidden, saved.GiftSubtitleHidden, saved.GiftSubtitleSize)
 	}
-	if !saved.LandingEffectsOff || saved.RegistryEffectsOff || !saved.LetterEffectsOff {
-		t.Errorf("effects off landing %v registry %v letter %v, want true/false/true",
-			saved.LandingEffectsOff, saved.RegistryEffectsOff, saved.LetterEffectsOff)
+	if !saved.LandingTextureOff || !saved.LandingDimmingOff || saved.RegistryTextureOff || saved.RegistryDimmingOff || !saved.LetterTextureOff || !saved.LetterDimmingOff {
+		t.Errorf("effects off landing texture %v dimming %v registry texture %v dimming %v letter texture %v dimming %v, want true/true/false/false/true/true",
+			saved.LandingTextureOff, saved.LandingDimmingOff, saved.RegistryTextureOff, saved.RegistryDimmingOff, saved.LetterTextureOff, saved.LetterDimmingOff)
 	}
 	if !saved.VenuesTitleHidden || saved.VenuesTitleSize != 150 || saved.VenuesSubtitleHidden || saved.VenuesSubtitleSize != 80 {
 		t.Errorf("venues = title hidden %v size %d subtitle hidden %v size %d, want true/150/false/80",
@@ -257,9 +257,9 @@ func TestSaveSettingsTextDisplay(t *testing.T) {
 		t.Errorf("honeymoon = title hidden %v subtitle hidden %v size %d, want true/false/50",
 			saved.HoneymoonTitleHidden, saved.HoneymoonSubtitleHidden, saved.HoneymoonSubtitleSize)
 	}
-	if !saved.VenuesEffectsOff || !saved.SoundtrackEffectsOff || !saved.PlacesEffectsOff || !saved.HoneymoonEffectsOff {
-		t.Errorf("effects off venues %v soundtrack %v places %v honeymoon %v, want all true",
-			saved.VenuesEffectsOff, saved.SoundtrackEffectsOff, saved.PlacesEffectsOff, saved.HoneymoonEffectsOff)
+	if !saved.VenuesTextureOff || !saved.VenuesDimmingOff || !saved.SoundtrackTextureOff || !saved.SoundtrackDimmingOff || !saved.PlacesTextureOff || !saved.PlacesDimmingOff || !saved.HoneymoonTextureOff || !saved.HoneymoonDimmingOff {
+		t.Errorf("effects off venues texture %v dimming %v soundtrack texture %v dimming %v places texture %v dimming %v honeymoon texture %v dimming %v, want all true",
+			saved.VenuesTextureOff, saved.VenuesDimmingOff, saved.SoundtrackTextureOff, saved.SoundtrackDimmingOff, saved.PlacesTextureOff, saved.PlacesDimmingOff, saved.HoneymoonTextureOff, saved.HoneymoonDimmingOff)
 	}
 }
 
@@ -1405,5 +1405,83 @@ func TestDeleteSoundtrackEvent(t *testing.T) {
 	status, _, body := postForm(t, app, "/dashboard/soundtrack/1/delete", url.Values{})
 	if status != 500 || !strings.Contains(body, "delete soundtrack") {
 		t.Errorf("delete with closed DB: status %d body %q", status, body)
+	}
+}
+
+func TestRenumberCustomSections(t *testing.T) {
+	builtIns := func(grey ...string) []movableEntry {
+		entries := make([]movableEntry, 0, 6)
+		for _, anchor := range []string{"landing", "venues", "soundtrack", "places", "honeymoon", "registry"} {
+			g := false
+			for _, g2 := range grey {
+				if g2 == anchor {
+					g = true
+				}
+			}
+			entries = append(entries, movableEntry{builtIn: anchor, grey: g})
+		}
+		return entries
+	}
+	custom := func(id int) movableEntry {
+		return movableEntry{custom: models.CustomSection{ID: id, Position: 99, SortOrder: 99}}
+	}
+	withCustomAt := func(entries []movableEntry, at int, id int) []movableEntry {
+		out := make([]movableEntry, 0, len(entries)+1)
+		out = append(out, entries[:at]...)
+		out = append(out, custom(id))
+		return append(out, entries[at:]...)
+	}
+
+	// a drop before landing assigns position 1
+	got := renumberCustomSections(withCustomAt(builtIns(), 0, 7))
+	if len(got) != 1 || got[0].ID != 7 || got[0].Position != 1 || got[0].SortOrder != 0 {
+		t.Errorf("before landing = %+v, want position 1 sort_order 0", got)
+	}
+
+	// a drop between two rendered built-ins assigns 1 + built-ins before it
+	got = renumberCustomSections(withCustomAt(builtIns(), 2, 7))
+	if len(got) != 1 || got[0].Position != 3 || got[0].SortOrder != 0 {
+		t.Errorf("between venues and soundtrack = %+v, want position 3 sort_order 0", got)
+	}
+
+	// a drop after the last built-in assigns one past the last place
+	got = renumberCustomSections(append(builtIns(), custom(7)))
+	if len(got) != 1 || got[0].Position != 7 || got[0].SortOrder != 0 {
+		t.Errorf("after registry = %+v, want position 7 sort_order 0", got)
+	}
+
+	// two customs in one gap share the position with ascending sort_order
+	entries := withCustomAt(builtIns(), 1, 7)
+	entries = withCustomAt(entries, 2, 8)
+	got = renumberCustomSections(entries)
+	if len(got) != 2 || got[0].Position != 2 || got[1].Position != 2 || got[0].SortOrder != 0 || got[1].SortOrder != 1 {
+		t.Errorf("shared gap = %+v, want position 2/2 sort_order 0/1", got)
+	}
+
+	// a grey built-in consumes no rendered place: a custom dropped above
+	// it takes the position of the next rendered built-in
+	got = renumberCustomSections(withCustomAt(builtIns("soundtrack"), 2, 7))
+	if len(got) != 1 || got[0].Position != 3 || got[0].SortOrder != 0 {
+		t.Errorf("above grey soundtrack = %+v, want position 3 sort_order 0", got)
+	}
+	got = renumberCustomSections(withCustomAt(builtIns("soundtrack"), 3, 7))
+	if len(got) != 1 || got[0].Position != 3 || got[0].SortOrder != 0 {
+		t.Errorf("below grey soundtrack = %+v, want position 3 sort_order 0", got)
+	}
+
+	// sort_order is the index among customs across gaps, not the gap
+	entries = withCustomAt(builtIns(), 0, 7)
+	entries = withCustomAt(entries, 4, 8)
+	got = renumberCustomSections(entries)
+	if len(got) != 2 || got[0].Position != 1 || got[1].Position != 4 || got[0].SortOrder != 0 || got[1].SortOrder != 1 {
+		t.Errorf("two gaps = %+v, want positions 1/4 sort_order 0/1", got)
+	}
+
+	// no customs: nothing to renumber
+	if got := renumberCustomSections(builtIns()); len(got) != 0 {
+		t.Errorf("no customs = %+v, want empty", got)
+	}
+	if got := renumberCustomSections(nil); len(got) != 0 {
+		t.Errorf("nil entries = %+v, want empty", got)
 	}
 }

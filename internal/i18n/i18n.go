@@ -50,6 +50,29 @@ var translations = map[string]map[string]string{
 		"dashboard.appearance":             "Appearance",
 		"dashboard.appearance_description": "Colours of the invitation envelope and page, plus the decorative corner graphics.",
 
+		// dashboard - movable sections: the "Sezione" prefix and the
+		// custom-section fallback name follow the dashboard language;
+		// the seven settings-accordion names are proper nouns and read
+		// the same in both languages.
+		"dashboard.section_prefix":           "Section",
+		"dashboard.custom_section_fallback":  "Custom section",
+		"dashboard.settings_custom_sections": "Custom Sections",
+		"dashboard.settings_honeymoon_map":   "Mappa Viaggio di Nozze",
+		"dashboard.settings_places_map":      "Mappa Luoghi",
+		"dashboard.settings_parking":         "Parking",
+		"dashboard.settings_accommodations":  "Alloggi",
+		"dashboard.settings_playlist":        "Playlist Spotify",
+		"dashboard.settings_chatbot":         "Chatbot",
+
+		// dashboard - disabled accordions: the message names what is
+		// missing and where to add it.
+		"dashboard.disabled_carto":        "Unavailable — set CARTO_API_KEY to enable this map.",
+		"dashboard.disabled_openrouter":   "Unavailable — set OPENROUTER_API_KEY to enable the chatbot.",
+		"dashboard.disabled_no_playlist":  "No playlist configured — add a Spotify playlist URL in Playlist Spotify to style this section.",
+		"dashboard.disabled_no_places":    "No places configured — add at least one place in Mappa Luoghi to style this section.",
+		"dashboard.disabled_no_honeymoon": "No honeymoon places configured — add at least one place in Mappa Viaggio di Nozze to style this section.",
+		"dashboard.disabled_no_bank":      "Bank details not configured — add the IBAN and the account holder in the settings to style this section.",
+
 		// dashboard - labels
 		"label.spouses":        "Couple's Names",
 		"label.ceremony":       "Ceremony",
@@ -376,6 +399,29 @@ var translations = map[string]map[string]string{
 		"dashboard.longitude":              "Longitudine",
 		"dashboard.appearance":             "Aspetto",
 		"dashboard.appearance_description": "Colori della busta e della pagina dell'invito, più le grafiche decorative angolari.",
+
+		// dashboard - movable sections: the "Sezione" prefix and the
+		// custom-section fallback name follow the dashboard language;
+		// the seven settings-accordion names are proper nouns and read
+		// the same in both languages.
+		"dashboard.section_prefix":           "Sezione",
+		"dashboard.custom_section_fallback":  "Sezione personalizzata",
+		"dashboard.settings_custom_sections": "Custom Sections",
+		"dashboard.settings_honeymoon_map":   "Mappa Viaggio di Nozze",
+		"dashboard.settings_places_map":      "Mappa Luoghi",
+		"dashboard.settings_parking":         "Parking",
+		"dashboard.settings_accommodations":  "Alloggi",
+		"dashboard.settings_playlist":        "Playlist Spotify",
+		"dashboard.settings_chatbot":         "Chatbot",
+
+		// dashboard - disabled accordions: the message names what is
+		// missing and where to add it.
+		"dashboard.disabled_carto":        "Non disponibile — imposta CARTO_API_KEY per attivare questa mappa.",
+		"dashboard.disabled_openrouter":   "Non disponibile — imposta OPENROUTER_API_KEY per attivare il chatbot.",
+		"dashboard.disabled_no_playlist":  "Nessuna playlist configurata — aggiungi l'URL di una playlist Spotify in Playlist Spotify per personalizzare questa sezione.",
+		"dashboard.disabled_no_places":    "Nessun luogo configurato — aggiungi almeno un luogo in Mappa Luoghi per personalizzare questa sezione.",
+		"dashboard.disabled_no_honeymoon": "Nessun luogo di viaggio di nozze configurato — aggiungi almeno un luogo in Mappa Viaggio di Nozze per personalizzare questa sezione.",
+		"dashboard.disabled_no_bank":      "Dati bancari non configurati — aggiungi IBAN e intestatario nelle impostazioni per personalizzare questa sezione.",
 
 		// dashboard - labels
 		"label.spouses":        "Nomi degli sposi",

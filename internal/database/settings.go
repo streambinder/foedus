@@ -20,8 +20,14 @@ const settingsColumns = `groom_name, bride_name,
 	soundtrack_title_hidden, soundtrack_title_size, soundtrack_subtitle_hidden, soundtrack_subtitle_size,
 	places_title_hidden, places_title_size, places_subtitle_hidden, places_subtitle_size,
 	honeymoon_title_hidden, honeymoon_title_size, honeymoon_subtitle_hidden, honeymoon_subtitle_size,
-	landing_effects_off, registry_effects_off, letter_effects_off,
-	venues_effects_off, soundtrack_effects_off, places_effects_off, honeymoon_effects_off`
+	landing_texture_off, landing_dimming_off,
+	registry_texture_off, registry_dimming_off,
+	letter_texture_off, letter_dimming_off,
+	venues_texture_off, venues_dimming_off,
+	soundtrack_texture_off, soundtrack_dimming_off,
+	places_texture_off, places_dimming_off,
+	honeymoon_texture_off, honeymoon_dimming_off,
+	ceremony_texture_off, ceremony_dimming_off`
 
 // seedSettings materialises the single settings row. Every read assumes it
 // exists, so this runs on every boot rather than only on a fresh database.
@@ -61,9 +67,14 @@ func GetSettings() (models.Settings, error) {
 		&settings.PlacesSubtitleHidden, &settings.PlacesSubtitleSize,
 		&settings.HoneymoonTitleHidden, &settings.HoneymoonTitleSize,
 		&settings.HoneymoonSubtitleHidden, &settings.HoneymoonSubtitleSize,
-		&settings.LandingEffectsOff, &settings.RegistryEffectsOff, &settings.LetterEffectsOff,
-		&settings.VenuesEffectsOff, &settings.SoundtrackEffectsOff,
-		&settings.PlacesEffectsOff, &settings.HoneymoonEffectsOff,
+		&settings.LandingTextureOff, &settings.LandingDimmingOff,
+		&settings.RegistryTextureOff, &settings.RegistryDimmingOff,
+		&settings.LetterTextureOff, &settings.LetterDimmingOff,
+		&settings.VenuesTextureOff, &settings.VenuesDimmingOff,
+		&settings.SoundtrackTextureOff, &settings.SoundtrackDimmingOff,
+		&settings.PlacesTextureOff, &settings.PlacesDimmingOff,
+		&settings.HoneymoonTextureOff, &settings.HoneymoonDimmingOff,
+		&settings.CeremonyTextureOff, &settings.CeremonyDimmingOff,
 	)
 	if err != nil {
 		return models.Settings{}, err
@@ -103,9 +114,14 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 			places_subtitle_hidden = ?, places_subtitle_size = ?,
 			honeymoon_title_hidden = ?, honeymoon_title_size = ?,
 			honeymoon_subtitle_hidden = ?, honeymoon_subtitle_size = ?,
-			landing_effects_off = ?, registry_effects_off = ?, letter_effects_off = ?,
-			venues_effects_off = ?, soundtrack_effects_off = ?,
-			places_effects_off = ?, honeymoon_effects_off = ?
+			landing_texture_off = ?, landing_dimming_off = ?,
+			registry_texture_off = ?, registry_dimming_off = ?,
+			letter_texture_off = ?, letter_dimming_off = ?,
+			venues_texture_off = ?, venues_dimming_off = ?,
+			soundtrack_texture_off = ?, soundtrack_dimming_off = ?,
+			places_texture_off = ?, places_dimming_off = ?,
+			honeymoon_texture_off = ?, honeymoon_dimming_off = ?,
+			ceremony_texture_off = ?, ceremony_dimming_off = ?
 		WHERE id = 1`,
 		settings.GroomName, settings.BrideName,
 		settings.CeremonyDatetime, settings.CeremonyAddress, settings.CeremonyLocation, settings.CeremonyCity,
@@ -132,9 +148,14 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 		settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize,
 		settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize,
 		settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize,
-		settings.LandingEffectsOff, settings.RegistryEffectsOff, settings.LetterEffectsOff,
-		settings.VenuesEffectsOff, settings.SoundtrackEffectsOff,
-		settings.PlacesEffectsOff, settings.HoneymoonEffectsOff,
+		settings.LandingTextureOff, settings.LandingDimmingOff,
+		settings.RegistryTextureOff, settings.RegistryDimmingOff,
+		settings.LetterTextureOff, settings.LetterDimmingOff,
+		settings.VenuesTextureOff, settings.VenuesDimmingOff,
+		settings.SoundtrackTextureOff, settings.SoundtrackDimmingOff,
+		settings.PlacesTextureOff, settings.PlacesDimmingOff,
+		settings.HoneymoonTextureOff, settings.HoneymoonDimmingOff,
+		settings.CeremonyTextureOff, settings.CeremonyDimmingOff,
 	)
 	return err
 }

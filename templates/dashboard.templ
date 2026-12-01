@@ -1152,13 +1152,13 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 							@textDisplayRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize)
 							@textDisplayRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize)
 							@textDisplayRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize)
-							@effectsRow("landing_effects", "landing-effects", "Landing texture and dimming", settings.LandingEffectsOff)
-							@effectsRow("registry_effects", "registry-effects", "Gift section texture and dimming", settings.RegistryEffectsOff)
-							@effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", settings.VenuesEffectsOff)
-							@effectsRow("soundtrack_effects", "soundtrack-effects", "Soundtrack texture and dimming", settings.SoundtrackEffectsOff)
-							@effectsRow("places_effects", "places-effects", "Places texture and dimming", settings.PlacesEffectsOff)
-							@effectsRow("honeymoon_effects", "honeymoon-effects", "Honeymoon texture and dimming", settings.HoneymoonEffectsOff)
-							@effectsRow("letter_effects", "letter-effects", "Invitation letter texture and dimming", settings.LetterEffectsOff)
+							@effectsRow("landing_effects", "landing-effects", "Landing texture and dimming", settings.LandingTextureOff && settings.LandingDimmingOff)
+							@effectsRow("registry_effects", "registry-effects", "Gift section texture and dimming", settings.RegistryTextureOff && settings.RegistryDimmingOff)
+							@effectsRow("venues_effects", "venues-effects", "Venues texture and dimming", settings.VenuesTextureOff && settings.VenuesDimmingOff)
+							@effectsRow("soundtrack_effects", "soundtrack-effects", "Soundtrack texture and dimming", settings.SoundtrackTextureOff && settings.SoundtrackDimmingOff)
+							@effectsRow("places_effects", "places-effects", "Places texture and dimming", settings.PlacesTextureOff && settings.PlacesDimmingOff)
+							@effectsRow("honeymoon_effects", "honeymoon-effects", "Honeymoon texture and dimming", settings.HoneymoonTextureOff && settings.HoneymoonDimmingOff)
+							@effectsRow("letter_effects", "letter-effects", "Invitation letter texture and dimming", settings.LetterTextureOff && settings.LetterDimmingOff)
 						</div>
 					</div>
 				</div>
@@ -1237,8 +1237,8 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 												<div>
 													<label>Texture and dimming</label>
 													<select name={ fmt.Sprintf("custom_section_effects_%d", idx) } class="custom-section-text" data-field="effects" aria-label="Custom section texture and dimming">
-														<option value="on" selected?={ !section.EffectsOff }>On</option>
-														<option value="off" selected?={ section.EffectsOff }>Off</option>
+														<option value="on" selected?={ !(section.TextureOff && section.DimmingOff) }>On</option>
+														<option value="off" selected?={ section.TextureOff && section.DimmingOff }>Off</option>
 													</select>
 												</div>
 											</div>

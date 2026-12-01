@@ -107,13 +107,20 @@ func TestRenderSettingsTextPanel(t *testing.T) {
 	settings.PlacesSubtitleHidden = true
 	settings.HoneymoonTitleHidden = true
 	settings.HoneymoonSubtitleHidden = true
-	settings.LandingEffectsOff = true
-	settings.RegistryEffectsOff = true
-	settings.VenuesEffectsOff = true
-	settings.SoundtrackEffectsOff = true
-	settings.PlacesEffectsOff = true
-	settings.HoneymoonEffectsOff = true
-	settings.LetterEffectsOff = true
+	settings.LandingTextureOff = true
+	settings.LandingDimmingOff = true
+	settings.RegistryTextureOff = true
+	settings.RegistryDimmingOff = true
+	settings.VenuesTextureOff = true
+	settings.VenuesDimmingOff = true
+	settings.SoundtrackTextureOff = true
+	settings.SoundtrackDimmingOff = true
+	settings.PlacesTextureOff = true
+	settings.PlacesDimmingOff = true
+	settings.HoneymoonTextureOff = true
+	settings.HoneymoonDimmingOff = true
+	settings.LetterTextureOff = true
+	settings.LetterDimmingOff = true
 	out = render(t, SettingsResults(settings, content, "csrf", "", i18n.NewT("en"), "en"))
 	if !strings.Contains(out, `name="hero_kicker_size"`) || !strings.Contains(out, `value="150"`) {
 		t.Error("settings text panel misses the stored kicker size")
@@ -167,7 +174,7 @@ func TestRenderSettingsCustomSectionDisplay(t *testing.T) {
 	content := SettingsContent{
 		HomepageLabels: map[string]map[string]string{},
 		CustomSections: []models.CustomSection{
-			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleHidden: true, SubtitleSize: 80, EffectsOff: true},
+			{ID: 11, Position: 2, HeaderEn: "Gallery", BodyEn: "Photos", TitleHidden: true, TitleSize: 150, SubtitleHidden: true, SubtitleSize: 80, TextureOff: true, DimmingOff: true},
 			{ID: 12, Position: 3, HeaderEn: "Plain", BodyEn: "Text"},
 		},
 	}

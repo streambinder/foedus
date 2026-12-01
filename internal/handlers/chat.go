@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +60,13 @@ func InitChat(key, model string) {
 
 func ChatEnabled() bool {
 	return openrouterKey != ""
+}
+
+// CartoEnabled reports whether the map tiles can render: the CARTO_API_KEY
+// environment variable is set and non-blank, the same check the layout
+// performs for the map tiles.
+func CartoEnabled() bool {
+	return strings.TrimSpace(os.Getenv("CARTO_API_KEY")) != ""
 }
 
 func cleanRateLimiter() {
