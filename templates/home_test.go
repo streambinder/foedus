@@ -210,6 +210,89 @@ func TestTextScaleVars(t *testing.T) {
 	}
 }
 
+func TestRenderHomeEffectsSplit(t *testing.T) {
+	settings, content, items, claimed := homeFixtures()
+	content.CustomSections = []models.CustomSection{
+		{ID: 7, Position: 2, HeaderEn: "Extra", HeaderIt: "Extra", BodyEn: "More", BodyIt: "Altro"},
+	}
+	renderHome := func() string {
+		return render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	}
+	type surface struct {
+		name string
+		id   string
+		set  func(textureOff, dimmingOff bool)
+	}
+	surfaces := []surface{
+		{"landing", "landing", func(textureOff, dimmingOff bool) {
+			settings.LandingTextureOff, settings.LandingDimmingOff = textureOff, dimmingOff
+		}},
+		{"venues", "venues", func(textureOff, dimmingOff bool) {
+			settings.VenuesTextureOff, settings.VenuesDimmingOff = textureOff, dimmingOff
+		}},
+		{"soundtrack", "soundtrack", func(textureOff, dimmingOff bool) {
+			settings.SoundtrackTextureOff, settings.SoundtrackDimmingOff = textureOff, dimmingOff
+		}},
+		{"places", "places", func(textureOff, dimmingOff bool) {
+			settings.PlacesTextureOff, settings.PlacesDimmingOff = textureOff, dimmingOff
+		}},
+		{"honeymoon", "honeymoon", func(textureOff, dimmingOff bool) {
+			settings.HoneymoonTextureOff, settings.HoneymoonDimmingOff = textureOff, dimmingOff
+		}},
+		{"registry", "registry", func(textureOff, dimmingOff bool) {
+			settings.RegistryTextureOff, settings.RegistryDimmingOff = textureOff, dimmingOff
+		}},
+		{"custom", "extra", func(textureOff, dimmingOff bool) {
+			content.CustomSections[0].TextureOff, content.CustomSections[0].DimmingOff = textureOff, dimmingOff
+		}},
+	}
+	for _, tc := range []struct {
+		name                   string
+		textureOff, dimmingOff bool
+	}{
+		{"both on", false, false},
+		{"texture off only", true, false},
+		{"dimming off only", false, true},
+		{"both off", true, true},
+	} {
+		for _, s := range surfaces {
+			s.set(tc.textureOff, tc.dimmingOff)
+			out := renderHome()
+			classes := elementClasses(t, out, s.id)
+			if hasClass(classes, "vp-section-no-texture") != tc.textureOff {
+				t.Errorf("%s %s: classes %q carry vp-section-no-texture, want %v", s.name, tc.name, classes, tc.textureOff)
+			}
+			if hasClass(classes, "vp-section-no-dimming") != tc.dimmingOff {
+				t.Errorf("%s %s: classes %q carry vp-section-no-dimming, want %v", s.name, tc.name, classes, tc.dimmingOff)
+			}
+			if strings.Contains(out, "vp-section-no-effects") {
+				t.Errorf("%s %s: home carries the combined no-effects class", s.name, tc.name)
+			}
+		}
+	}
+}
+
+func TestRenderHomeSoundtrackWithoutSpotifyCredentials(t *testing.T) {
+	// D13: the soundtrack guard is the playlist URL alone. With the
+	// SPOTIFY_* variables unset the handler passes soundtrackEnabled
+	// false, yet the section still renders from the playlist URL; the
+	// add-songs input stays behind spotify.Enabled() and never appears.
+	t.Setenv("SPOTIFY_CLIENT_ID", "")
+	t.Setenv("SPOTIFY_CLIENT_SECRET", "")
+	t.Setenv("SPOTIFY_REFRESH_TOKEN", "")
+	settings, content, items, claimed := homeFixtures()
+	out := render(t, Home(settings, content, items, claimed, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	if !strings.Contains(out, `id="soundtrack"`) {
+		t.Error("soundtrack section missing with the playlist set and no Spotify credentials")
+	}
+	if !strings.Contains(out, "soundtrack-embed") {
+		t.Error("soundtrack section missing the playlist embed")
+	}
+	if strings.Contains(out, "soundtrack-search-input") {
+		t.Error("soundtrack section renders the add-songs input with Spotify disabled")
+	}
+}
+
 func TestRenderHomeSectionTextToggles(t *testing.T) {
 	settings, content, items, claimed := homeFixtures()
 	translator := i18n.NewTWithOverrides("en", map[string]string{
@@ -231,8 +314,8 @@ func TestRenderHomeSectionTextToggles(t *testing.T) {
 			t.Errorf("default home missing %q", want)
 		}
 	}
-	if strings.Contains(out, "vp-section-no-effects") {
-		t.Error("default home carries the no-effects class")
+	if strings.Contains(out, "vp-section-no-texture") || strings.Contains(out, "vp-section-no-dimming") {
+		t.Error("default home carries a no-effects class")
 	}
 
 	// hidden texts disappear, sizes ride on the page style, effects off
@@ -276,8 +359,11 @@ func TestRenderHomeSectionTextToggles(t *testing.T) {
 			t.Errorf("sized home missing %q", want)
 		}
 	}
-	if got := strings.Count(out, "vp-section-no-effects"); got != 4 {
-		t.Errorf("no-effects class appears %d times, want once per toggled section", got)
+	if got := strings.Count(out, "vp-section-no-texture"); got != 4 {
+		t.Errorf("no-texture class appears %d times, want once per toggled section", got)
+	}
+	if got := strings.Count(out, "vp-section-no-dimming"); got != 4 {
+		t.Errorf("no-dimming class appears %d times, want once per toggled section", got)
 	}
 }
 
@@ -303,7 +389,7 @@ func TestRenderHomeCustomSectionTextToggles(t *testing.T) {
 			t.Errorf("default custom sections missing %q", want)
 		}
 	}
-	if strings.Contains(out, "vp-section-no-effects") || strings.Contains(out, "--custom-title-scale") {
+	if strings.Contains(out, "vp-section-no-texture") || strings.Contains(out, "vp-section-no-dimming") || strings.Contains(out, "--custom-title-scale") {
 		t.Error("default custom sections carry display overrides")
 	}
 
@@ -333,8 +419,11 @@ func TestRenderHomeCustomSectionTextToggles(t *testing.T) {
 			t.Errorf("toggled custom sections missing %q", want)
 		}
 	}
-	if got := strings.Count(out, "vp-section-no-effects"); got != 1 {
-		t.Errorf("no-effects class appears %d times, want once for the toggled section", got)
+	if got := strings.Count(out, "vp-section-no-texture"); got != 1 {
+		t.Errorf("no-texture class appears %d times, want once for the toggled section", got)
+	}
+	if got := strings.Count(out, "vp-section-no-dimming"); got != 1 {
+		t.Errorf("no-dimming class appears %d times, want once for the toggled section", got)
 	}
 }
 
@@ -353,8 +442,8 @@ func TestRenderHomeTextToggles(t *testing.T) {
 			t.Errorf("default home missing %q", want)
 		}
 	}
-	if strings.Contains(out, "vp-section-no-effects") {
-		t.Error("default home carries the no-effects class")
+	if strings.Contains(out, "vp-section-no-texture") || strings.Contains(out, "vp-section-no-dimming") {
+		t.Error("default home carries a no-effects class")
 	}
 
 	// hidden texts disappear, sizes ride on the page style, effects off
@@ -389,8 +478,11 @@ func TestRenderHomeTextToggles(t *testing.T) {
 			t.Errorf("sized home missing %q", want)
 		}
 	}
-	if got := strings.Count(out, "vp-section-no-effects"); got != 2 {
-		t.Errorf("no-effects class appears %d times, want once per toggled section", got)
+	if got := strings.Count(out, "vp-section-no-texture"); got != 2 {
+		t.Errorf("no-texture class appears %d times, want once per toggled section", got)
+	}
+	if got := strings.Count(out, "vp-section-no-dimming"); got != 2 {
+		t.Errorf("no-dimming class appears %d times, want once per toggled section", got)
 	}
 }
 

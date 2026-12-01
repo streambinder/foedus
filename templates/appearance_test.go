@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/streambinder/foedus/internal/i18n"
 	"github.com/streambinder/foedus/internal/models"
 )
 
@@ -28,6 +29,39 @@ func TestAppearanceVars(t *testing.T) {
 	got = appearanceVars(models.Settings{EnvelopeColor: "#123abc", PageBgColor: "#f0e6d8", HeroKickerSize: 150, GiftSubtitleSize: 80})
 	if want := "--envelope-base:#123abc;--invitation-page-bg:#f0e6d8;--hero-kicker-scale:1.5;--gift-subtitle-scale:0.8;"; got != want {
 		t.Errorf("appearanceVars() with sizes = %q, want %q", got, want)
+	}
+}
+
+// the letter texture and dimming switches drive their own overlay class:
+// texture off drops the page grain, dimming off drops the staged dark
+// background, independently of each other.
+func TestRenderInvitationEffectsSplit(t *testing.T) {
+	inv, polls := invitationFixtures()
+	for _, tc := range []struct {
+		name                   string
+		textureOff, dimmingOff bool
+	}{
+		{"both on", false, false},
+		{"texture off only", true, false},
+		{"dimming off only", false, true},
+		{"both off", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := fullSettings()
+			settings.LetterTextureOff = tc.textureOff
+			settings.LetterDimmingOff = tc.dimmingOff
+			out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "Title", ""))
+			classes := elementClasses(t, out, "envelope-overlay")
+			if hasClass(classes, "letter-texture-off") != tc.textureOff {
+				t.Errorf("overlay classes %q carry letter-texture-off, want %v", classes, tc.textureOff)
+			}
+			if hasClass(classes, "letter-dimming-off") != tc.dimmingOff {
+				t.Errorf("overlay classes %q carry letter-dimming-off, want %v", classes, tc.dimmingOff)
+			}
+			if strings.Contains(out, "letter-effects-off") {
+				t.Error("invitation carries the combined letter-effects-off class")
+			}
+		})
 	}
 }
 

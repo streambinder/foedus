@@ -430,7 +430,7 @@ templ CustomSection(settings models.Settings, section models.CustomSection, plan
 	{{ header, subtitle, body, _ := customSectionText(section, lang) }}
 	{{ desktopMediaID, mobileMediaID := customSectionBackground(section) }}
 	{{ anchor := customSectionAnchor(plan, section) }}
-	<section id={ anchor[1:] } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-effects", section.TextureOff && section.DimmingOff)) } style={ customSectionStyle(section) }>
+	<section id={ anchor[1:] } class={ templ.Classes("vp-section", "vp-custom-section", templ.KV("vp-custom-section-with-background", desktopMediaID > 0 || mobileMediaID > 0), templ.KV("vp-section-no-texture", section.TextureOff), templ.KV("vp-section-no-dimming", section.DimmingOff)) } style={ customSectionStyle(section) }>
 		if desktopMediaID > 0 || mobileMediaID > 0 {
 			<picture class="vp-hero-background-layer" aria-hidden="true">
 				if desktopMediaID > 0 {
@@ -488,7 +488,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 1: title -->
-		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-effects", settings.LandingTextureOff && settings.LandingDimmingOff)) }>
+		<section id="landing" class={ templ.Classes("vp-section", "vp-hero", heroAnchorClass(settings.HeroTextAnchor), templ.KV("vp-hero-with-background", content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0), templ.KV("vp-section-no-texture", settings.LandingTextureOff), templ.KV("vp-section-no-dimming", settings.LandingDimmingOff)) }>
 			if content.HeroBackground.DesktopMediaID > 0 || content.HeroBackground.MobileMediaID > 0 {
 				<picture class="vp-hero-background-layer" aria-hidden="true">
 					if content.HeroBackground.DesktopMediaID > 0 {
@@ -528,7 +528,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			@CustomSection(settings, cs, plan, lang)
 		}
 		<!-- section 2: ceremony & celebration -->
-		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-effects", settings.VenuesTextureOff && settings.VenuesDimmingOff)) }>
+		<section id="venues" class={ templ.Classes("vp-section", "vp-venues", templ.KV("vp-section-no-texture", settings.VenuesTextureOff), templ.KV("vp-section-no-dimming", settings.VenuesDimmingOff)) }>
 			@Flora(settings, "bl")
 			@Flora(settings, "tr")
 			if prev := prevAnchor(plan.order, "#venues"); prev != "" {
@@ -675,7 +675,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: soundtrack (spotify collaborative playlist) -->
 		if hasSpotifyPlaylist(settings.SpotifyPlaylist) {
-			<section id="soundtrack" class={ templ.Classes("vp-section", "vp-soundtrack", templ.KV("vp-section-no-effects", settings.SoundtrackTextureOff && settings.SoundtrackDimmingOff)) }>
+			<section id="soundtrack" class={ templ.Classes("vp-section", "vp-soundtrack", templ.KV("vp-section-no-texture", settings.SoundtrackTextureOff), templ.KV("vp-section-no-dimming", settings.SoundtrackDimmingOff)) }>
 				if prev := prevAnchor(plan.order, "#soundtrack"); prev != "" {
 					<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label={ t("home.ceremony") }>
 						<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -758,7 +758,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 			}
 			<!-- section: places -->
 			if len(content.Places) > 0 {
-				<section id="places" class={ templ.Classes("vp-section", "vp-places", templ.KV("vp-section-no-effects", settings.PlacesTextureOff && settings.PlacesDimmingOff)) } data-story-map-section="places">
+				<section id="places" class={ templ.Classes("vp-section", "vp-places", templ.KV("vp-section-no-texture", settings.PlacesTextureOff), templ.KV("vp-section-no-dimming", settings.PlacesDimmingOff)) } data-story-map-section="places">
 					if prev := prevAnchor(plan.order, "#places"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -804,7 +804,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 				@CustomSection(settings, cs, plan, lang)
 			}
 			if len(content.Honeymoon) > 0 {
-				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-effects", settings.HoneymoonTextureOff && settings.HoneymoonDimmingOff)) } data-story-map-section="honeymoon">
+				<section id="honeymoon" class={ templ.Classes("vp-section", "vp-honeymoon", templ.KV("vp-section-no-texture", settings.HoneymoonTextureOff), templ.KV("vp-section-no-dimming", settings.HoneymoonDimmingOff)) } data-story-map-section="honeymoon">
 					if prev := prevAnchor(plan.order, "#honeymoon"); prev != "" {
 						<a href={ templ.SafeURL(prev) } class="vp-arrow vp-arrow-up" aria-label="Previous section">
 							<svg width="20" height="20" aria-hidden="true"><use href="#chev-u"/></svg>
@@ -839,7 +839,7 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		}
 		<!-- section: registry / gifts -->
 		if bankConfigured {
-			<section id="registry" class={ templ.Classes("vp-section", "vp-registry", templ.KV("vp-section-no-effects", settings.RegistryTextureOff && settings.RegistryDimmingOff)) }>
+			<section id="registry" class={ templ.Classes("vp-section", "vp-registry", templ.KV("vp-section-no-texture", settings.RegistryTextureOff), templ.KV("vp-section-no-dimming", settings.RegistryDimmingOff)) }>
 				@Flora(settings, "bl")
 				@Flora(settings, "tr")
 				if prev := prevAnchor(plan.order, "#registry"); prev != "" {

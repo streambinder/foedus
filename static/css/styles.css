@@ -238,13 +238,15 @@ html:has(.vp-section) body {
   z-index: 0;
 }
 
-/* a section with its effects switched off in the dashboard loses the
-   grain texture, and the landing loses the dimming wash over its photo. */
-.vp-section-no-effects::after {
+/* a section with its texture switched off in the dashboard loses the
+   grain texture. */
+.vp-section-no-texture::after {
   display: none;
 }
 
-.vp-section-no-effects .vp-hero-background-wash {
+/* a section with its dimming switched off in the dashboard loses the
+   dimming wash over its photo. */
+.vp-section-no-dimming .vp-hero-background-wash {
   display: none;
 }
 
@@ -432,6 +434,52 @@ html:has(.vp-section) body {
 
 .custom-section-grid {
   gap: var(--sp-3);
+}
+
+/* ---------------------------------------------------------------
+   dashboard: drag-and-drop for the movable section accordions
+   --------------------------------------------------------------- */
+
+/* a movable accordion animates to its new place when a drop reorders
+   the list */
+.movable-accordion {
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* the accordion being dragged turns translucent while it moves */
+.movable-accordion-dragging {
+  opacity: 0.5;
+}
+
+/* the line above the accordion the dragged item would land before */
+.movable-accordion-drop-before {
+  box-shadow: 0 -3px 0 0 var(--sage);
+}
+
+/* the grip at the right end of a custom accordion header */
+.movable-accordion-drag-handle {
+  cursor: grab;
+  flex: 0 0 auto;
+  width: 1.25rem;
+  min-height: 1.5rem;
+  background-image: radial-gradient(
+    circle at center,
+    var(--sage) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 0.625rem 0.625rem;
+  background-position: center;
+  opacity: 0.55;
+}
+
+.movable-accordion-drag-handle:hover {
+  opacity: 1;
+}
+
+.movable-accordion-drag-handle:active {
+  cursor: grabbing;
 }
 
 .vp-venues {
@@ -2867,14 +2915,15 @@ body.invitation-opening {
   overflow: visible;
 }
 
-/* with the letter effects switched off in the dashboard, the envelope
-   overlay loses its dark staged background and the invitation page
-   loses its grain texture. The envelope artwork itself is untouched. */
-#envelope-overlay.letter-effects-off:not(.is-complete) {
+/* with the letter dimming switched off in the dashboard, the envelope
+   overlay loses its dark staged background. With the letter texture
+   switched off, the invitation page loses its grain texture. The
+   envelope artwork itself is untouched. */
+#envelope-overlay.letter-dimming-off:not(.is-complete) {
   background: var(--invitation-page-bg, var(--white));
 }
 
-.invitation-page:has(> #envelope-overlay.letter-effects-off) {
+.invitation-page:has(> #envelope-overlay.letter-texture-off) {
   background: var(--invitation-page-bg, var(--white));
 }
 
