@@ -436,62 +436,6 @@ html:has(.vp-section) body {
   gap: var(--sp-3);
 }
 
-/* ---------------------------------------------------------------
-   dashboard: drag-and-drop for the movable section accordions
-   --------------------------------------------------------------- */
-
-/* a movable accordion animates to its new place when a drop reorders
-   the list */
-.movable-accordion {
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
-}
-
-/* the accordion being dragged turns translucent while it moves */
-.movable-accordion-dragging {
-  opacity: 0.5;
-}
-
-/* the line above the accordion the dragged item would land before */
-.movable-accordion-drop-before {
-  box-shadow: 0 -3px 0 0 var(--sage);
-}
-
-/* the grip at the right end of a custom accordion header */
-.movable-accordion-drag-handle {
-  cursor: grab;
-  flex: 0 0 auto;
-  width: 1.25rem;
-  min-height: 1.5rem;
-  background-image: radial-gradient(
-    circle at center,
-    var(--sage) 1.25px,
-    transparent 1.25px
-  );
-  background-size: 0.625rem 0.625rem;
-  background-position: center;
-  opacity: 0.55;
-}
-
-.movable-accordion-drag-handle:hover {
-  opacity: 1;
-}
-
-.movable-accordion-drag-handle:active {
-  cursor: grabbing;
-}
-
-.movable-accordion .accordion-header {
-  display: flex;
-  align-items: center;
-}
-
-.movable-accordion .accordion-header .accordion-button {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .vp-venues {
   background: var(--home-page-bg, var(--ivory));
   overflow: hidden;
