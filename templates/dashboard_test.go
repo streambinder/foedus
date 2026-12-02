@@ -901,10 +901,11 @@ func TestDashboardStaticAssets(t *testing.T) {
 	legacy := repoFile(t, "static/css/styles.css")
 	js := repoFile(t, "static/dashboard-features.js")
 
-	// sibling accordions keep the inter-accordion gap, and the
+	// every accordion wrapper keeps the inter-accordion gap above it,
+	// including the first one in its group, and the
 	// appearance separator has a visible rule
 	for _, want := range []string{
-		".dashboard-group > .dashboard-accordion + .dashboard-accordion",
+		".dashboard-group > .dashboard-accordion {",
 		"#movable-accordions > .movable-accordion + .movable-accordion",
 		".dashboard-appearance-separator {",
 	} {
