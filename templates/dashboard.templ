@@ -333,22 +333,34 @@ templ hiddenLabel(key string, overrides map[string]map[string]string) {
 // show/hide checkbox, the 50-200% size spinner, and the English and
 // Italian fields of one i18n key. field is the show/size field prefix,
 // key the i18n key.
-templ sectionLabelRow(field string, label string, hidden bool, size int, key string, overrides map[string]map[string]string, defaults map[string]string) {
+templ sectionLabelRow(field string, label string, hidden bool, size int, key string, overrides map[string]map[string]string, defaultsEn, defaultsIt map[string]string) {
 	@textDisplayRow(field, label, hidden, size)
 	<div class="grid">
-		<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaults[key] } value={ overrides["en"][key] } aria-label={ label + " in English" }/>
-		<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaults[key] } value={ overrides["it"][key] } aria-label={ label + " in Italian" }/>
+		<div>
+			<span class="homepage-label-lang">EN</span>
+			<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaultsEn[key] } value={ overrides["en"][key] } aria-label={ label + " in English" }/>
+		</div>
+		<div>
+			<span class="homepage-label-lang">IT</span>
+			<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaultsIt[key] } value={ overrides["it"][key] } aria-label={ label + " in Italian" }/>
+		</div>
 	</div>
 }
 
 // labelTranslationRow renders the English and Italian fields of one
 // i18n key with no show/hide or size columns, for labels that have no
 // stored visibility or size.
-templ labelTranslationRow(key string, overrides map[string]map[string]string, defaults map[string]string) {
+templ labelTranslationRow(key string, overrides map[string]map[string]string, defaultsEn, defaultsIt map[string]string) {
 	<label>{ key }</label>
 	<div class="grid">
-		<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaults[key] } value={ overrides["en"][key] } aria-label={ key + " in English" }/>
-		<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaults[key] } value={ overrides["it"][key] } aria-label={ key + " in Italian" }/>
+		<div>
+			<span class="homepage-label-lang">EN</span>
+			<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaultsEn[key] } value={ overrides["en"][key] } aria-label={ key + " in English" }/>
+		</div>
+		<div>
+			<span class="homepage-label-lang">IT</span>
+			<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaultsIt[key] } value={ overrides["it"][key] } aria-label={ key + " in Italian" }/>
+		</div>
 	</div>
 }
 
@@ -1067,7 +1079,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 	<div id="settings-results">
 		<h2>{ t("dashboard.details") }</h2>
 		<form class="dashboard-settings-form" method="POST" action="/dashboard/settings">
-			<div class="dashboard-group dashboard-settings">
+			<article id="dashboard-settings" class="dashboard-group dashboard-settings" data-on:settings-refresh={ settingsRefreshExpr }>
 			<input type="hidden" name="_csrf" value={ csrfToken }/>
 			<label>{ t("label.spouses") }</label>
 			<div class="grid">
@@ -1861,8 +1873,8 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 					</div>
 				</div>
 			</div>
-			</div>
-			<div class="dashboard-group dashboard-appearance">
+			</article>
+			<article id="dashboard-appearance" class="dashboard-group dashboard-appearance">
 				<div class="dashboard-appearance-general">
 				<div class="appearance-color-field">
 					<label for="home-bg-color">{ t("label.home_bg_color") }</label>
@@ -1899,19 +1911,27 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 						<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
 					}
 				</div>
-					<div class="homepage-label-groups">
-						for _, labelLang := range []string{"en", "it"} {
-						@homepageLabelGroup(labelLang, "home", []string{"home.getting_married", "home.ceremony", "home.reception", "home.directions", "home.update_invitation"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "invitation", []string{"invitation.submitted_message", "invitation.brought_to_you_by"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "chat", []string{"chat.title", "chat.placeholder", "chat.send", "chat.error", "chat.rate_limited"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "gift / badge", []string{"gift.thank_you", "gift.thanks_message", "badge.sold"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "buttons", []string{"btn.buy", "btn.copy", "btn.copied", "btn.cancel", "btn.confirm", "btn.close"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "modal", []string{"modal.transfer_intro", "modal.iban", "modal.owner", "modal.reason", "modal.transfer_confirm_text"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "placeholders", []string{"placeholder.custom_amount", "placeholder.donor", "rsvp.yes", "rsvp.no", "th.amount", "th.ceremony", "th.reception"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						@homepageLabelGroup(labelLang, "misc", []string{"home.generic_gift_description", "invitation.replay_animation", "link.dashboard"}, content.HomepageLabels, i18n.Defaults(labelLang))
-						}
+				</div>
+				<div class="accordion dashboard-accordion" id="page-labels">
+					<div class="accordion-item settings-section">
+						@settingsAccordionHeader("page-labels", "Labels", "", "")
+						<div id="page-labels-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="page-labels" aria-labelledby="page-labels-heading">
+							<div class="accordion-body settings-section-body">
+								<div class="homepage-label-groups">
+									@homepageLabelGroup("home", []string{"home.getting_married", "home.ceremony", "home.reception", "home.directions", "home.update_invitation"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("invitation", []string{"invitation.submitted_message", "invitation.brought_to_you_by"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("chat", []string{"chat.title", "chat.placeholder", "chat.send", "chat.error", "chat.rate_limited"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("gift / badge", []string{"gift.thank_you", "gift.thanks_message", "badge.sold"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("buttons", []string{"btn.buy", "btn.copy", "btn.copied", "btn.cancel", "btn.confirm", "btn.close"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("modal", []string{"modal.transfer_intro", "modal.iban", "modal.owner", "modal.reason", "modal.transfer_confirm_text"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("placeholders", []string{"placeholder.custom_amount", "placeholder.donor", "rsvp.yes", "rsvp.no", "th.amount", "th.ceremony", "th.reception"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+									@homepageLabelGroup("misc", []string{"home.generic_gift_description", "invitation.replay_animation", "link.dashboard"}, content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+								</div>
+							</div>
+						</div>
 					</div>
 				</div>
+				<hr class="dashboard-appearance-separator"/>
 				<div id="movable-accordions">
 
 				{{ dashboardPlan := planDashboardSections(content.CustomSections) }}
@@ -2137,10 +2157,10 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								@movableAccordionHeader("movable-venues", t("dashboard.section_prefix") + " " + t("home.venues"), "", false)
 								<div id="movable-venues-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-venues" aria-labelledby="movable-venues-heading">
 									<div class="accordion-body settings-section-body">
-										@sectionLabelRow("venues_title", "Venues title", settings.VenuesTitleHidden, settings.VenuesTitleSize, "home.venues", content.HomepageLabels, i18n.Defaults(lang))
-										@sectionLabelRow("venues_subtitle", "Venues subtitle", settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize, "home.venues_description", content.HomepageLabels, i18n.Defaults(lang))
-										@labelTranslationRow("home.accommodations", content.HomepageLabels, i18n.Defaults(lang))
-										@labelTranslationRow("home.accommodations_description", content.HomepageLabels, i18n.Defaults(lang))
+										@sectionLabelRow("venues_title", "Venues title", settings.VenuesTitleHidden, settings.VenuesTitleSize, "home.venues", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+										@sectionLabelRow("venues_subtitle", "Venues subtitle", settings.VenuesSubtitleHidden, settings.VenuesSubtitleSize, "home.venues_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+										@labelTranslationRow("home.accommodations", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+										@labelTranslationRow("home.accommodations_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 										@effectsCheckboxes("venues", "Venues texture and dimming", settings.VenuesTextureOff, settings.VenuesDimmingOff)
 									</div>
 								</div>
@@ -2153,9 +2173,9 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								<div id="movable-soundtrack-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-soundtrack" aria-labelledby="movable-soundtrack-heading">
 									<div class="accordion-body settings-section-body">
 										if movableDisabledMessage("#soundtrack", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
-											@sectionLabelRow("soundtrack_title", "Soundtrack title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize, "home.soundtrack", content.HomepageLabels, i18n.Defaults(lang))
-											@sectionLabelRow("soundtrack_subtitle", "Soundtrack subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize, "home.soundtrack_description", content.HomepageLabels, i18n.Defaults(lang))
-											@labelTranslationRow("home.soundtrack_event_passed_description", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("soundtrack_title", "Soundtrack title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize, "home.soundtrack", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@sectionLabelRow("soundtrack_subtitle", "Soundtrack subtitle", settings.SoundtrackSubtitleHidden, settings.SoundtrackSubtitleSize, "home.soundtrack_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@labelTranslationRow("home.soundtrack_event_passed_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 											@effectsCheckboxes("soundtrack", "Soundtrack texture and dimming", settings.SoundtrackTextureOff, settings.SoundtrackDimmingOff)
 										} else {
 											@hiddenShowSize("soundtrack_title", settings.SoundtrackTitleHidden, settings.SoundtrackTitleSize)
@@ -2176,8 +2196,8 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								<div id="movable-places-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-places" aria-labelledby="movable-places-heading">
 									<div class="accordion-body settings-section-body">
 										if movableDisabledMessage("#places", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
-											@sectionLabelRow("places_title", "Places title", settings.PlacesTitleHidden, settings.PlacesTitleSize, "home.places", content.HomepageLabels, i18n.Defaults(lang))
-											@sectionLabelRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize, "home.places_description", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("places_title", "Places title", settings.PlacesTitleHidden, settings.PlacesTitleSize, "home.places", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@sectionLabelRow("places_subtitle", "Places subtitle", settings.PlacesSubtitleHidden, settings.PlacesSubtitleSize, "home.places_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 											@effectsCheckboxes("places", "Places texture and dimming", settings.PlacesTextureOff, settings.PlacesDimmingOff)
 										} else {
 											@hiddenShowSize("places_title", settings.PlacesTitleHidden, settings.PlacesTitleSize)
@@ -2197,8 +2217,8 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								<div id="movable-honeymoon-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="movable-honeymoon" aria-labelledby="movable-honeymoon-heading">
 									<div class="accordion-body settings-section-body">
 										if movableDisabledMessage("#honeymoon", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
-											@sectionLabelRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize, "home.honeymoon", content.HomepageLabels, i18n.Defaults(lang))
-											@sectionLabelRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize, "home.honeymoon_description", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("honeymoon_title", "Honeymoon title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize, "home.honeymoon", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@sectionLabelRow("honeymoon_subtitle", "Honeymoon subtitle", settings.HoneymoonSubtitleHidden, settings.HoneymoonSubtitleSize, "home.honeymoon_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 											@effectsCheckboxes("honeymoon", "Honeymoon texture and dimming", settings.HoneymoonTextureOff, settings.HoneymoonDimmingOff)
 										} else {
 											@hiddenShowSize("honeymoon_title", settings.HoneymoonTitleHidden, settings.HoneymoonTitleSize)
@@ -2219,15 +2239,15 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 									<div class="accordion-body settings-section-body">
 										if movableDisabledMessage("#registry", content.MapsEnabled, settings, content.Places, content.Honeymoon, t) == "" {
 											if settings.GiftsMode == models.GiftsModeCoordinate {
-												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry_coordinate", content.HomepageLabels, i18n.Defaults(lang))
+												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry_coordinate", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 												@hiddenLabel("home.registry", content.HomepageLabels)
 											} else {
-												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry", content.HomepageLabels, i18n.Defaults(lang))
+												@sectionLabelRow("gift_title", "Gift title", settings.GiftTitleHidden, settings.GiftTitleSize, "home.registry", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 												@hiddenLabel("home.registry_coordinate", content.HomepageLabels)
 											}
-											@sectionLabelRow("gift_subtitle", "Gift subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize, "home.registry_description", content.HomepageLabels, i18n.Defaults(lang))
-											@labelTranslationRow("home.generic_gift", content.HomepageLabels, i18n.Defaults(lang))
-											@labelTranslationRow("home.remaining", content.HomepageLabels, i18n.Defaults(lang))
+											@sectionLabelRow("gift_subtitle", "Gift subtitle", settings.GiftSubtitleHidden, settings.GiftSubtitleSize, "home.registry_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@labelTranslationRow("home.generic_gift", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+											@labelTranslationRow("home.remaining", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 											@effectsCheckboxes("registry", "Gift section texture and dimming", settings.RegistryTextureOff, settings.RegistryDimmingOff)
 											<label for="gifts-mode">Gifts section mode</label>
 											<select name="gifts_mode" id="gifts-mode">
@@ -2294,14 +2314,14 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="page-bg-color" data-default-color={ models.DefaultPageBgColor }>{ t("btn.reset_default") }</button>
 							</div>
 							<p class="muted">{ t("appearance.page_bg_color_description") }</p>
-							@labelTranslationRow("invitation.title", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.rsvp", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.rsvp_description", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.confirm", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.already_answered", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.change_answer", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.go_home", content.HomepageLabels, i18n.Defaults(lang))
-							@labelTranslationRow("invitation.close_envelope", content.HomepageLabels, i18n.Defaults(lang))
+							@labelTranslationRow("invitation.title", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.rsvp", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.rsvp_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.confirm", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.already_answered", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.change_answer", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.go_home", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
+							@labelTranslationRow("invitation.close_envelope", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 							@effectsCheckboxes("letter", "Invitation letter texture and dimming", settings.LetterTextureOff, settings.LetterDimmingOff)
 						</div>
 					</div>
@@ -2320,102 +2340,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 				</div>
 			</div>
 
-
-			// drag-and-drop for the movable section accordions: custom sections
-			// drag among the movable accordions; built-ins stay fixed. A drop
-			// recomputes every hidden position input with the full-renumber rule:
-			// position is 1 + the rendered built-ins before the custom, and
-			// customs in one gap share the position. A built-in counts as
-			// rendered when its header carries data-bs-toggle; a greyed-out one
-			// does not.
-			<script nonce={ nonce }>
-				(function () {
-					var list = document.getElementById("movable-accordions");
-					if (!list) return;
-					var dragged = null;
-					var dropBefore = null;
-
-					function isRendered(item) {
-						return !!item.querySelector(".accordion-button[data-bs-toggle]");
-					}
-
-					function clearDropIndicator() {
-						list.querySelectorAll(".movable-accordion-drop-before").forEach(function (el) {
-							el.classList.remove("movable-accordion-drop-before");
-						});
-						dropBefore = null;
-					}
-
-					function renumberMovable() {
-						var rendered = 0;
-						list.querySelectorAll(".movable-accordion").forEach(function (item) {
-							if (item.dataset.builtin) {
-								if (isRendered(item)) rendered++;
-								return;
-							}
-							var card = item.dataset.customId && document.querySelector('.custom-section-card[data-custom-id="' + item.dataset.customId + '"]');
-							if (card) {
-								var position = card.querySelector('[data-field="position"]');
-								if (position) position.value = rendered + 1;
-							}
-							var title = item.querySelector(".settings-section-title");
-							if (title && item.dataset.fallbackTitle) {
-								title.textContent = item.dataset.fallbackTitle + " " + (rendered + 1);
-							}
-						});
-					}
-
-					list.querySelectorAll(".movable-accordion-drag-handle").forEach(function (handle) {
-						handle.addEventListener("dragstart", function (e) {
-							dragged = handle.closest(".movable-accordion");
-							if (!dragged) return;
-							e.dataTransfer.effectAllowed = "move";
-							e.dataTransfer.setData("text/plain", "");
-							try {
-								e.dataTransfer.setDragImage(dragged, 0, 0);
-							} catch (err) {
-								/* drag image is best-effort */
-							}
-							dragged.classList.add("movable-accordion-dragging");
-						});
-						handle.addEventListener("dragend", function () {
-							if (dragged) dragged.classList.remove("movable-accordion-dragging");
-							dragged = null;
-							clearDropIndicator();
-						});
-					});
-
-					list.querySelectorAll(".movable-accordion").forEach(function (item) {
-						item.addEventListener("dragover", function (e) {
-							if (!dragged || item === dragged) return;
-							e.preventDefault();
-							e.dataTransfer.dropEffect = "move";
-							var rect = item.getBoundingClientRect();
-							clearDropIndicator();
-							if (e.clientY < rect.top + rect.height / 2) {
-								dropBefore = item;
-								item.classList.add("movable-accordion-drop-before");
-							} else if (item.nextElementSibling) {
-								dropBefore = item.nextElementSibling;
-								dropBefore.classList.add("movable-accordion-drop-before");
-							}
-						});
-						item.addEventListener("drop", function (e) {
-							if (!dragged) return;
-							e.preventDefault();
-							if (dropBefore) {
-								list.insertBefore(dragged, dropBefore);
-							} else {
-								list.appendChild(dragged);
-							}
-							clearDropIndicator();
-							renumberMovable();
-						});
-					});
-				})();
-			</script>
-
-			</div>
+			</article>
 			<button type="submit" class="save-btn">{ t("btn.save_settings") }</button>
 		</form>
 	</div>
@@ -2548,9 +2473,9 @@ templ Dashboard(settings models.Settings, content SettingsContent, guests []mode
 		<!-- counters -->
 		@CountersResults(confirmedReception, refusedReception, pendingRSVP, invitedGuests, nonVisualizedInvited, total, confirmedAdults, confirmedChildren, confirmedInfants, confirmedVendors, t)
 		<!-- details -->
-		<article id="dashboard-settings" data-signals={ settingsSignals() } data-effect={ settingsRebindExpr } data-on:settings-refresh={ settingsRefreshExpr }>
+		<div data-signals={ settingsSignals() } data-effect={ settingsRebindExpr }>
 			@SettingsResults(settings, content, csrfToken, nonce, t, lang)
-		</article>
+		</div>
 		<!-- guests -->
 		<article id="dashboard-guests" data-signals={ guestsSignals(search, page) } data-computed:guest-ids="$selected.join(',')" data-computed:label-default={ guestLabelDefaultExpr } data-effect="if (!$labelEdited) { $label = $labelDefault }" data-on:guests-refresh={ guestsRefreshExpr }>
 			<h2>{ t("dashboard.guests") }</h2>
@@ -2808,19 +2733,22 @@ templ settingInput(name, label, value string) {
 	</label>
 }
 
-// homepageLabelGroup renders a labelled group of overridable i18n inputs for one language.
-templ homepageLabelGroup(lang, groupLabel string, keys []string, overrides map[string]map[string]string, defaults map[string]string) {
+// homepageLabelGroup renders a labelled group of overridable i18n inputs:
+// one row per key with the English and Italian fields side by side.
+templ homepageLabelGroup(groupLabel string, keys []string, overrides map[string]map[string]string, defaultsEn, defaultsIt map[string]string) {
 	<p style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted-color,#888);margin-bottom:0.5rem">{ groupLabel }</p>
 	for _, key := range keys {
-		<label style="font-size:.85rem">
-			{ key }
-			<input
-				type="text"
-				name={ "homepage_label_" + lang + "_" + key }
-				placeholder={ defaults[key] }
-				value={ overrides[lang][key] }
-			/>
-		</label>
+		<label style="font-size:.85rem">{ key }</label>
+		<div class="grid">
+			<div>
+				<span class="homepage-label-lang">EN</span>
+				<input type="text" name={ "homepage_label_en_" + key } placeholder={ defaultsEn[key] } value={ overrides["en"][key] }/>
+			</div>
+			<div>
+				<span class="homepage-label-lang">IT</span>
+				<input type="text" name={ "homepage_label_it_" + key } placeholder={ defaultsIt[key] } value={ overrides["it"][key] }/>
+			</div>
+		</div>
 	}
 }
 
