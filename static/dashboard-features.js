@@ -683,6 +683,111 @@ window.initDashboardFeatures = initDashboardFeatures;
 initDashboardFeatures();
 
 // ---------------------------------------------------------------
+// drag-and-drop for the movable section accordions: custom sections
+// drag among the movable accordions; built-ins stay fixed. A drop
+// recomputes every hidden position input with the full-renumber rule:
+// position is 1 + the rendered built-ins before the custom, and
+// customs in one gap share the position. A built-in counts as
+// rendered when its header carries data-bs-toggle; a greyed-out one
+// does not. Handles and items already bound are skipped, so a
+// rebind after a Datastar morph only binds the fresh DOM.
+// ---------------------------------------------------------------
+function initMovableDrag() {
+  const list = document.getElementById("movable-accordions");
+  if (!list) return;
+  let dragged = null;
+  let dropBefore = null;
+
+  function isRendered(item) {
+    return !!item.querySelector(".accordion-button[data-bs-toggle]");
+  }
+
+  function clearDropIndicator() {
+    list.querySelectorAll(".movable-accordion-drop-before").forEach((el) => {
+      el.classList.remove("movable-accordion-drop-before");
+    });
+    dropBefore = null;
+  }
+
+  function renumberMovable() {
+    let rendered = 0;
+    list.querySelectorAll(".movable-accordion").forEach((item) => {
+      if (item.dataset.builtin) {
+        if (isRendered(item)) rendered++;
+        return;
+      }
+      const card =
+        item.dataset.customId &&
+        document.querySelector(
+          '.custom-section-card[data-custom-id="' +
+            item.dataset.customId +
+            '"]',
+        );
+      if (card) {
+        const position = card.querySelector('[data-field="position"]');
+        if (position) position.value = rendered + 1;
+      }
+      const title = item.querySelector(".settings-section-title");
+      if (title && item.dataset.fallbackTitle) {
+        title.textContent = `${item.dataset.fallbackTitle} ${rendered + 1}`;
+      }
+    });
+  }
+
+  list.querySelectorAll(".movable-accordion-drag-handle").forEach((handle) => {
+    if (handle.dataset.movableDragBound === "true") return;
+    handle.dataset.movableDragBound = "true";
+    handle.addEventListener("dragstart", (e) => {
+      dragged = handle.closest(".movable-accordion");
+      if (!dragged) return;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", "");
+      try {
+        e.dataTransfer.setDragImage(dragged, 0, 0);
+      } catch {
+        /* drag image is best-effort */
+      }
+      dragged.classList.add("movable-accordion-dragging");
+    });
+    handle.addEventListener("dragend", () => {
+      if (dragged) dragged.classList.remove("movable-accordion-dragging");
+      dragged = null;
+      clearDropIndicator();
+    });
+  });
+
+  list.querySelectorAll(".movable-accordion").forEach((item) => {
+    if (item.dataset.movableDragBound === "true") return;
+    item.dataset.movableDragBound = "true";
+    item.addEventListener("dragover", (e) => {
+      if (!dragged || item === dragged) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const rect = item.getBoundingClientRect();
+      clearDropIndicator();
+      if (e.clientY < rect.top + rect.height / 2) {
+        dropBefore = item;
+        item.classList.add("movable-accordion-drop-before");
+      } else if (item.nextElementSibling) {
+        dropBefore = item.nextElementSibling;
+        dropBefore.classList.add("movable-accordion-drop-before");
+      }
+    });
+    item.addEventListener("drop", (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      if (dropBefore) {
+        list.insertBefore(dragged, dropBefore);
+      } else {
+        list.appendChild(dragged);
+      }
+      clearDropIndicator();
+      renumberMovable();
+    });
+  });
+}
+
+// ---------------------------------------------------------------
 // dashboard glue: form interception, Datastar refresh dispatch,
 // edit and counter modals, image resizers. This block used to live
 // in dashboard-spa.js; the section-replacement machinery it was
@@ -694,14 +799,16 @@ initDashboardFeatures();
     bindGlobalListeners();
     initDashboardFeatures();
     initImageResizers();
+    initMovableDrag();
   }
 
   // The settings section effect calls this hook after Datastar morphs
   // the settings form, so feature bindings (place autocomplete, image
-  // editors) are re-applied to the fresh DOM.
+  // editors, movable drag) are re-applied to the fresh DOM.
   window.FoedusRebindDashboard = () => {
     initDashboardFeatures();
     initImageResizers();
+    initMovableDrag();
   };
 
   function bindGlobalListeners() {
