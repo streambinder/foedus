@@ -494,6 +494,75 @@ button.outline.secondary:hover,
   margin-top: 0.75rem;
 }
 
+/* sibling accordions keep the same gap: each accordion is its own
+   wrapper now, so the item rule above no longer separates them */
+.dashboard-group > .dashboard-accordion + .dashboard-accordion,
+#movable-accordions > .movable-accordion + .movable-accordion {
+  margin-top: 0.75rem;
+}
+
+/* the rule between the labels accordion and the movable list, and
+   between the movable list and the page accordions */
+.dashboard-appearance-separator {
+  margin: 1rem 0;
+  border-top: 1px solid var(--tblr-border-color);
+}
+
+/* dashboard: drag-and-drop for the movable section accordions
+   --------------------------------------------------------------- */
+
+/* a movable accordion animates to its new place when a drop reorders
+   the list */
+.movable-accordion {
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* the accordion being dragged turns translucent while it moves */
+.movable-accordion-dragging {
+  opacity: 0.5;
+}
+
+/* the line above the accordion the dragged item would land before */
+.movable-accordion-drop-before {
+  box-shadow: 0 -3px 0 0 var(--sage);
+}
+
+/* the grip at the right end of a custom accordion header */
+.movable-accordion-drag-handle {
+  cursor: grab;
+  flex: 0 0 auto;
+  width: 1.25rem;
+  min-height: 1.5rem;
+  background-image: radial-gradient(
+    circle at center,
+    var(--sage) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 0.625rem 0.625rem;
+  background-position: center;
+  opacity: 0.55;
+}
+
+.movable-accordion-drag-handle:hover {
+  opacity: 1;
+}
+
+.movable-accordion-drag-handle:active {
+  cursor: grabbing;
+}
+
+.movable-accordion .accordion-header {
+  display: flex;
+  align-items: center;
+}
+
+.movable-accordion .accordion-header .accordion-button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .dashboard-accordion .accordion-button,
 .dashboard-subaccordion .accordion-button,
 .dashboard-subsection-accordion .accordion-button {
@@ -541,6 +610,40 @@ button.outline.secondary:hover,
   display: block;
   margin-top: 0.25rem;
   font-size: 0.8125rem;
+  color: var(--tblr-muted);
+}
+
+/* a gated accordion shows its disabled message like a description and
+   greys out the whole header, so it reads as unavailable, not broken */
+.settings-section-disabled {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--tblr-muted);
+}
+
+.accordion-button:has(.settings-section-disabled) {
+  background: var(--ivory-deep);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dashboard-accordion .accordion-button:has(.settings-section-disabled):hover {
+  background: var(--ivory-deep);
+}
+
+.accordion-button:has(.settings-section-disabled) .settings-section-title {
+  color: var(--tblr-muted);
+}
+
+/* the small language tag above each English/Italian label input */
+.homepage-label-lang {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   color: var(--tblr-muted);
 }
 
@@ -652,11 +755,12 @@ input[type="file"]:focus {
   display: block;
 }
 
-/* flora previews mirror the public corner: the image is cropped to
-   the corner of its slot and its background is blended into the page */
+/* flora previews stay as small as the other image previews: the image
+   is cropped to the corner of its slot and its background is blended
+   into the page */
 .flora-image-preview {
-  width: 9rem;
-  height: 9rem;
+  width: 2.6rem;
+  height: 2.6rem;
   background: var(--ivory);
   mix-blend-mode: multiply;
 }
