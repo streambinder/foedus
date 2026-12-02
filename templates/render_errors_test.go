@@ -231,10 +231,11 @@ func TestRenderWriteErrorSweeps(t *testing.T) {
 	// the two form building blocks only ever render as dashboard children;
 	// sweeping them directly covers their own guards and error returns
 	sweepComponent(t, "setting input", settingInput("groom_name", "Groom", "Davide"))
-	sweepComponent(t, "homepage label group", homepageLabelGroup("en", "Homepage", []string{"home.ceremony", "btn.buy"},
+	sweepComponent(t, "homepage label group", homepageLabelGroup("Homepage", []string{"home.ceremony", "btn.buy"},
 		map[string]map[string]string{"en": {"home.ceremony": "The Rite"}},
-		map[string]string{"home.ceremony": "The Ceremony", "btn.buy": "Give"}))
-	sweepComponent(t, "homepage label group empty", homepageLabelGroup("it", "Homepage", nil, nil, nil))
+		map[string]string{"home.ceremony": "The Ceremony", "btn.buy": "Give"},
+		map[string]string{"home.ceremony": "La Cerimonia", "btn.buy": "Dona"}))
+	sweepComponent(t, "homepage label group empty", homepageLabelGroup("Homepage", nil, nil, nil, nil))
 }
 
 // pad stretches a value so expression writes in the generated code are
@@ -534,22 +535,24 @@ func TestRenderWriteErrorSweepsFine(t *testing.T) {
 		sweepComponentFine(t, "edit invitation", EditInvitation(models.Invitation{ID: 7, Code: "CODE7", Label: "Famiglia"}, settings, "csrf", "nonce", translator, "en"))
 		sweepComponentFine(t, "setting input", settingInput("groom_name", "Groom", "Davide"))
 		sweepComponentFine(t, "home coordinate", Home(coordinateSettings, coordinateContent, coordinateItems, coordinateClaimed, true, false, false, "", false, i18n.NewT("it"), "it", OGMeta{}))
-		sweepComponentFine(t, "homepage label group", homepageLabelGroup("en", "Homepage", []string{"home.ceremony", "btn.buy"},
+		sweepComponentFine(t, "homepage label group", homepageLabelGroup("Homepage", []string{"home.ceremony", "btn.buy"},
 			map[string]map[string]string{"en": {"home.ceremony": "The Rite"}},
-			map[string]string{"home.ceremony": "The Ceremony", "btn.buy": "Give"}))
+			map[string]string{"home.ceremony": "The Ceremony", "btn.buy": "Give"},
+			map[string]string{"home.ceremony": "La Cerimonia", "btn.buy": "Dona"}))
 		// the dashboard-simplification building blocks: their error
 		// returns only execute when a write fails inside them, so sweep
 		// each directly, including both branches of the small toggles
 		overrides := map[string]map[string]string{"en": {"home.venues": "Venues"}, "it": {"home.venues": "Luoghi"}}
 		defaults := i18n.Defaults("en")
+		defaultsIt := i18n.Defaults("it")
 		sweepComponentFine(t, "hidden label", hiddenLabel("home.venues", overrides))
 		sweepComponentFine(t, "hidden label empty", hiddenLabel("home.venues", nil))
 		sweepComponentFine(t, "hidden show size hidden", hiddenShowSize("venues_title", true, 150))
 		sweepComponentFine(t, "hidden show size shown", hiddenShowSize("venues_title", false, 100))
 		sweepComponentFine(t, "hidden effects texture", hiddenEffects("venues", false, true))
 		sweepComponentFine(t, "hidden effects dimming", hiddenEffects("venues", true, false))
-		sweepComponentFine(t, "section label row", sectionLabelRow("venues_title", "Venues title", false, 100, "home.venues", overrides, defaults))
-		sweepComponentFine(t, "label translation row", labelTranslationRow("home.venues", overrides, defaults))
+		sweepComponentFine(t, "section label row", sectionLabelRow("venues_title", "Venues title", false, 100, "home.venues", overrides, defaults, defaultsIt))
+		sweepComponentFine(t, "label translation row", labelTranslationRow("home.venues", overrides, defaults, defaultsIt))
 		sweepComponentFine(t, "settings accordion header", settingsAccordionHeader("settings-playlists", "Playlist Spotify", "", ""))
 		sweepComponentFine(t, "settings accordion header gated", settingsAccordionHeader("settings-places", "Places map", "", "Maps are disabled"))
 		sweepComponentFine(t, "movable accordion header", movableAccordionHeader("movable-venues", "Section Location", "", false))

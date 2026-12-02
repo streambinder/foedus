@@ -1,6 +1,9 @@
 package templates
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -139,6 +142,24 @@ func TestRenderSettingsGroups(t *testing.T) {
 	if submitIdx := strings.Index(out, `type="submit"`); submitIdx < appearanceIdx {
 		t.Error("submit button renders before the appearance group")
 	}
+	// the two groups are two articles inside the single form, and the
+	// settings id occurs exactly once: the outer wrapper is a plain div
+	if got := strings.Count(out, `id="dashboard-settings"`); got != 1 {
+		t.Errorf("settings render has %d dashboard-settings ids, want 1", got)
+	}
+	settingsArticle := strings.Index(out, `<article id="dashboard-settings"`)
+	appearanceArticle := strings.Index(out, `<article id="dashboard-appearance"`)
+	if settingsArticle < 0 || appearanceArticle < 0 || appearanceArticle < settingsArticle {
+		t.Fatalf("settings article %d and appearance article %d are not in order", settingsArticle, appearanceArticle)
+	}
+	if form := strings.Index(out, "<form"); form < 0 || settingsArticle < form || appearanceArticle < form {
+		t.Error("settings articles are not inside the form")
+	}
+	// the refresh listener moved with the id onto the settings article
+	articleTag := out[settingsArticle:]
+	if end := strings.Index(articleTag, ">"); end < 0 || !strings.Contains(articleTag[:end], "data-on:settings-refresh") {
+		t.Error("settings article misses the settings-refresh listener")
+	}
 	// the content fields stay at the top of the settings group
 	if groom := strings.Index(out, `name="groom_name"`); groom < settingsIdx || groom > appearanceIdx {
 		t.Error("spouse fields are not inside the settings group")
@@ -260,14 +281,31 @@ func TestRenderAppearanceGroup(t *testing.T) {
 	content.ChatEnabled = true
 	out := renderSettings(t, settings, content, "en")
 
-	// general area before the movable list: home background, flora
-	// corners, shared labels
+	// general area before the movable list: home background and flora
+	// corners; the shared labels live in the Labels accordion below it
 	movables := strings.Index(out, `id="movable-accordions"`)
 	if movables < 0 {
 		t.Fatal("movable accordions container is missing")
 	}
 	for _, want := range []string{
 		`id="home-bg-color"`, `id="flora-bl-file"`, `id="flora-tr-file"`,
+	} {
+		idx := strings.Index(out, want)
+		if idx < 0 || idx > movables {
+			t.Errorf("general area misses %q before the movable list", want)
+		}
+	}
+	// the generic labels live in the Labels accordion, after the
+	// general area and before the movable list
+	labelsIdx := strings.Index(out, `id="page-labels"`)
+	if labelsIdx < 0 || labelsIdx > movables {
+		t.Error("labels accordion is not before the movable list")
+	}
+	labels := sectionSlice(out, `id="page-labels-heading"`)
+	if !strings.Contains(labels, `<span class="settings-section-title">Labels</span>`) {
+		t.Error("labels accordion misses its title")
+	}
+	for _, want := range []string{
 		`name="homepage_label_en_home.getting_married"`,
 		`name="homepage_label_it_home.ceremony"`,
 		`name="homepage_label_en_invitation.submitted_message"`,
@@ -275,14 +313,13 @@ func TestRenderAppearanceGroup(t *testing.T) {
 		`name="homepage_label_en_gift.thank_you"`,
 		`name="homepage_label_en_btn.buy"`,
 	} {
-		idx := strings.Index(out, want)
-		if idx < 0 || idx > movables {
-			t.Errorf("general area misses %q before the movable list", want)
+		if !strings.Contains(labels, want) {
+			t.Errorf("labels accordion misses %q", want)
 		}
 	}
-	// the stored ceremony override renders in the general area
+	// the stored ceremony override renders in the labels accordion
 	if !strings.Contains(out, `value="The Rite"`) {
-		t.Error("general area misses the stored ceremony override")
+		t.Error("labels accordion misses the stored ceremony override")
 	}
 	// envelope colour, stamp and page background left the general area
 	// for the invitation accordion
@@ -305,13 +342,18 @@ func TestRenderAppearanceGroup(t *testing.T) {
 			t.Errorf("movable accordion title %q is missing", title)
 		}
 	}
-	// separator and page accordions after the movable list
-	separator := strings.Index(out, `<hr class="dashboard-appearance-separator">`)
+	// two separators: one before the movable list, after the labels
+	// accordion, and one after the movable list before the page accordions
+	if got := strings.Count(out, `<hr class="dashboard-appearance-separator">`); got != 2 {
+		t.Errorf("settings render has %d appearance separators, want 2", got)
+	}
+	firstSeparator := strings.Index(out, `<hr class="dashboard-appearance-separator">`)
+	secondSeparator := strings.LastIndex(out, `<hr class="dashboard-appearance-separator">`)
 	invitation := strings.Index(out, `id="page-invitation"`)
 	ceremony := strings.Index(out, `id="page-ceremony"`)
 	registry := strings.Index(out, `id="movable-registry"`)
-	if separator < 0 || invitation < 0 || ceremony < 0 || !(registry < separator && separator < invitation && invitation < ceremony) {
-		t.Errorf("separator %d, invitation %d and ceremony %d are not in order after the movables", separator, invitation, ceremony)
+	if firstSeparator < 0 || secondSeparator < 0 || !(labelsIdx < firstSeparator && firstSeparator < movables && registry < secondSeparator && secondSeparator < invitation && invitation < ceremony) {
+		t.Errorf("separators %d and %d, labels %d, invitation %d and ceremony %d are not in order", firstSeparator, secondSeparator, labelsIdx, invitation, ceremony)
 	}
 	// invitation accordion: translations, envelope, stamp, page
 	// background, letter texture and dimming
@@ -337,9 +379,13 @@ func TestRenderAppearanceGroup(t *testing.T) {
 	if strings.Contains(cerem, "homepage_label_") {
 		t.Error("ceremony accordion carries label fields")
 	}
-	// drag script after the page accordions
-	if !strings.Contains(out, "renumberMovable") || !strings.Contains(out, "movableLastPosition") {
-		t.Error("movable drag script is missing")
+	// the add-section script stays inline; the drag script moved to the
+	// shared dashboard script file
+	if !strings.Contains(out, "movableLastPosition") {
+		t.Error("movable add-section script is missing")
+	}
+	if strings.Contains(out, "renumberMovable") {
+		t.Error("inline movable drag script is still in the render")
 	}
 }
 
@@ -760,5 +806,150 @@ func TestPlaylistValidator(t *testing.T) {
 	out = renderSettings(t, settings, content, "en")
 	if !strings.Contains(out, `id="spotify-playlist-error"`) || !strings.Contains(out, "validatePlaylist") {
 		t.Error("playlist validator missing with a valid playlist stored")
+	}
+}
+
+func TestRenderDashboardSettingsWrapper(t *testing.T) {
+	settings, content, guests, invitations := dashboardFixtures()
+	out := render(t, Dashboard(settings, content, guests,
+		nil, 1, 1, 0, 0,
+		nil, 1, 1, nil,
+		invitations, invitations, 1, 1, "",
+		nil,
+		nil, 1, 1,
+		0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+		1, 1, "", "csrf", "nonce", "", i18n.NewT("en"), "en"))
+	// exactly one dashboard-settings id on the whole page: the article
+	// inside the form, not the outer wrapper
+	if got := strings.Count(out, `id="dashboard-settings"`); got != 1 {
+		t.Errorf("dashboard has %d dashboard-settings ids, want 1", got)
+	}
+	articleIdx := strings.Index(out, `<article id="dashboard-settings"`)
+	if articleIdx < 0 {
+		t.Fatal("dashboard misses the settings article")
+	}
+	articleTag := out[articleIdx:]
+	if end := strings.Index(articleTag, ">"); end < 0 || strings.Contains(articleTag[:end], "data-signals") {
+		t.Error("settings article carries the Datastar signals that belong on the outer wrapper")
+	}
+	// the outer wrapper keeps the signals and the rebind effect, so the
+	// morph refresh still rebinds the dashboard features
+	before := out[:articleIdx]
+	if !strings.Contains(before, "<div data-signals=") || !strings.Contains(before, "data-effect=") {
+		t.Error("outer settings wrapper misses the Datastar signals or the rebind effect")
+	}
+}
+
+func TestRenderLabelLanguagePlaceholders(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.MapsEnabled = true
+	content.ChatEnabled = true
+	content.HomepageLabels = map[string]map[string]string{}
+	// Italian dashboard language: the English placeholders must still
+	// show the English defaults, not the Italian ones
+	out := renderSettings(t, settings, content, "it")
+
+	// the soundtrack title row: English and Italian placeholders differ
+	en := inputTag(out, "homepage_label_en_home.soundtrack")
+	if !strings.Contains(en, `placeholder="Soundtrack"`) {
+		t.Errorf("english soundtrack label renders as %q, want the English default as placeholder", en)
+	}
+	it := inputTag(out, "homepage_label_it_home.soundtrack")
+	if !strings.Contains(it, `placeholder="Colonna sonora"`) {
+		t.Errorf("italian soundtrack label renders as %q, want the Italian default as placeholder", it)
+	}
+	// the generic ceremony label: same split in the Labels accordion
+	en = inputTag(out, "homepage_label_en_home.ceremony")
+	if !strings.Contains(en, `placeholder="The Ceremony"`) {
+		t.Errorf("english ceremony label renders as %q, want the English default as placeholder", en)
+	}
+	it = inputTag(out, "homepage_label_it_home.ceremony")
+	if !strings.Contains(it, `placeholder="Il Rito"`) {
+		t.Errorf("italian ceremony label renders as %q, want the Italian default as placeholder", it)
+	}
+	// every label field carries a visible EN/IT tag, and each generic
+	// key renders once per language, not once per language loop
+	if !strings.Contains(out, `<span class="homepage-label-lang">EN</span>`) || !strings.Contains(out, `<span class="homepage-label-lang">IT</span>`) {
+		t.Error("label rows miss the visible EN/IT tags")
+	}
+	if got := strings.Count(out, `name="homepage_label_en_home.ceremony"`); got != 1 {
+		t.Errorf("english ceremony label renders %d times, want 1", got)
+	}
+	if got := strings.Count(out, `name="homepage_label_it_home.ceremony"`); got != 1 {
+		t.Errorf("italian ceremony label renders %d times, want 1", got)
+	}
+}
+
+// repoFile reads a file relative to the repository root, resolved from
+// this test file so the test does not depend on the working directory.
+func repoFile(t *testing.T, rel string) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", rel))
+	if err != nil {
+		t.Fatalf("reading %s: %v", rel, err)
+	}
+	return string(raw)
+}
+
+func TestDashboardStaticAssets(t *testing.T) {
+	css := repoFile(t, "static/css/dashboard.css")
+	legacy := repoFile(t, "static/css/styles.css")
+	js := repoFile(t, "static/dashboard-features.js")
+
+	// sibling accordions keep the inter-accordion gap, and the
+	// appearance separator has a visible rule
+	for _, want := range []string{
+		".dashboard-group > .dashboard-accordion + .dashboard-accordion",
+		"#movable-accordions > .movable-accordion + .movable-accordion",
+		".dashboard-appearance-separator {",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("dashboard.css misses %q", want)
+		}
+	}
+	// gated accordions grey out through the disabled message span
+	for _, want := range []string{
+		".settings-section-disabled {",
+		".accordion-button:has(.settings-section-disabled)",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("dashboard.css misses %q", want)
+		}
+	}
+	// flora previews are as small as the other image previews
+	flora := css[strings.Index(css, ".flora-image-preview {"):]
+	if end := strings.Index(flora, "}"); end < 0 || !strings.Contains(flora[:end], "height: 2.6rem") {
+		t.Error("flora preview is not 2.6rem tall")
+	}
+	if strings.Contains(css, ": 9rem") {
+		t.Error("dashboard.css still carries a 9rem rule")
+	}
+	// the drag rules and behaviour live in the dashboard assets, not in
+	// the stylesheet the dashboard never loads or the inline template
+	for _, want := range []string{
+		".movable-accordion-drag-handle {",
+		".movable-accordion-dragging {",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("dashboard.css misses the drag rule %q", want)
+		}
+	}
+	if strings.Contains(legacy, ".movable-accordion-drag-handle") {
+		t.Error("styles.css still carries the moved drag rules")
+	}
+	if !strings.Contains(js, "function initMovableDrag()") {
+		t.Error("dashboard-features.js misses initMovableDrag")
+	}
+	if got := strings.Count(js, "initMovableDrag()"); got != 3 {
+		t.Errorf("initMovableDrag is called %d times, want 3 (definition, load, rebind)", got)
+	}
+	rebind := js[strings.Index(js, "window.FoedusRebindDashboard"):]
+	if end := strings.Index(rebind, "};"); end < 0 || !strings.Contains(rebind[:end], "initMovableDrag()") {
+		t.Error("FoedusRebindDashboard does not call initMovableDrag")
 	}
 }
