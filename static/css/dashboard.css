@@ -494,10 +494,12 @@ button.outline.secondary:hover,
   margin-top: 0.75rem;
 }
 
-/* sibling accordions keep the same gap: each accordion is its own
-   wrapper now, so the item rule above no longer separates them */
-.dashboard-group > .dashboard-accordion + .dashboard-accordion,
-#movable-accordions > .movable-accordion + .movable-accordion {
+/* every accordion wrapper in a group keeps the same gap above it,
+   including the first one: the sibling rule alone left the top-most
+   accordion touching the content above it (file inputs in settings,
+   the general area in appearance) */
+#movable-accordions > .movable-accordion + .movable-accordion,
+.dashboard-group > .dashboard-accordion {
   margin-top: 0.75rem;
 }
 
