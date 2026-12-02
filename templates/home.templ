@@ -117,14 +117,15 @@ func slugify(s string) string {
 // customSectionAnchor returns the href anchor of a custom section: the
 // slug of its English title, de-duplicated within the page plan, or the
 // legacy id anchor when the title yields no slug (a legacy row with no
-// English title). A plan built by hand has no anchors map, so the slug is
-// used as-is.
+// English title). A slug that names a built-in section takes the
+// "custom-" prefix, so the custom never shares the built-in anchor. A
+// plan built by hand has no anchors map, so the slug is used as-is.
 func customSectionAnchor(plan homeSectionPlan, section models.CustomSection) string {
 	if anchor, ok := plan.anchors[section.ID]; ok {
 		return anchor
 	}
 	if slug := slugify(section.HeaderEn); slug != "" {
-		return "#" + slug
+		return customSlugAnchor(slug)
 	}
 	return "#custom-" + strconv.Itoa(section.ID)
 }
@@ -163,6 +164,27 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 	return mergeCustomSections(builtIns, visible)
 }
 
+// builtInAnchors are the canonical built-in section anchors. A custom
+// section anchor never uses one of them, so a custom titled like a
+// built-in stays distinct from it on the homepage and in the dashboard:
+// the plan order is keyed by anchor, and a shared anchor would render
+// the built-in twice and hide the custom entirely.
+var builtInAnchors = map[string]bool{
+	"landing": true, "venues": true, "soundtrack": true,
+	"places": true, "honeymoon": true, "registry": true,
+}
+
+// customSlugAnchor returns the anchor of a custom section from its
+// English title slug: the slug itself, except a slug that names a
+// built-in section, which takes the "custom-" prefix so the two never
+// share one anchor.
+func customSlugAnchor(slug string) string {
+	if builtInAnchors[slug] {
+		return "#custom-" + slug
+	}
+	return "#" + slug
+}
+
 // mergeCustomSections places the sorted custom sections into the built-in
 // order: a custom with position P renders before the built-in at rendered
 // place P, and a position past the last built-in renders after it. Ties
@@ -174,16 +196,19 @@ func mergeCustomSections(builtIns []string, customs []models.CustomSection) home
 		anchors: make(map[int]string, len(customs)),
 	}
 	// Anchors come from the English title slug; a repeated slug takes a
-	// numeric suffix so two sections never share one anchor.
+	// numeric suffix so two sections never share one anchor, and a slug
+	// that names a built-in section takes the "custom-" prefix so the
+	// custom never shares the built-in anchor.
 	seen := make(map[string]int)
 	assign := func(section models.CustomSection) string {
 		anchor := "#custom-" + strconv.Itoa(section.ID)
 		if slug := slugify(section.HeaderEn); slug != "" {
-			anchor = "#" + slug
-			if n := seen[slug]; n > 0 {
-				anchor = "#" + slug + "-" + strconv.Itoa(n+1)
+			anchor = customSlugAnchor(slug)
+			key := strings.TrimPrefix(anchor, "#")
+			if n := seen[key]; n > 0 {
+				anchor = "#" + key + "-" + strconv.Itoa(n+1)
 			}
-			seen[slug]++
+			seen[key]++
 		}
 		plan.anchors[section.ID] = anchor
 		return anchor
