@@ -652,6 +652,55 @@ func TestRenderMovableCustomSections(t *testing.T) {
 	}
 }
 
+func TestRenderMovableCustomBuiltinCollision(t *testing.T) {
+	// lorenzomargherita live case: a custom titled "Viaggio di nozze" /
+	// "Honeymoon" at position 3, no honeymoon places. Before the fix its
+	// anchor was "#honeymoon", so the dashboard switch rendered the
+	// built-in honeymoon accordion twice and the custom never appeared.
+	settings, content, _, _ := dashboardFixtures()
+	settings.SpotifyPlaylist = ""
+	content.MapsEnabled = true
+	content.Honeymoon = nil
+	content.CustomSections = []models.CustomSection{
+		{ID: 67, Position: 3, HeaderIt: "Viaggio di nozze", HeaderEn: "Honeymoon", BodyIt: "Testo", BodyEn: "Text"},
+	}
+	out := renderSettings(t, settings, content, "it")
+
+	// each accordion appears exactly once, the custom before the
+	// soundtrack, the built-in honeymoon after the places
+	if got := strings.Count(out, `id="movable-honeymoon"`); got != 1 {
+		t.Errorf("movable-honeymoon count = %d, want 1", got)
+	}
+	if got := strings.Count(out, `id="movable-custom-67"`); got != 1 {
+		t.Errorf("movable-custom-67 count = %d, want 1", got)
+	}
+	inOrder(t, out, []string{
+		`id="movable-custom-67"`, `id="movable-soundtrack"`,
+		`id="movable-places"`, `id="movable-honeymoon"`,
+	})
+	// both rows show the same visible title, but only the built-in is greyed
+	if got := strings.Count(out, `<span class="settings-section-title">Sezione Viaggio di nozze</span>`); got != 2 {
+		t.Errorf("Viaggio di nozze titles = %d, want 2", got)
+	}
+	custom := sectionSlice(out, `id="movable-custom-67-heading"`)
+	if !strings.Contains(custom, "data-bs-toggle") {
+		t.Error("custom accordion lost its toggle")
+	}
+	if !strings.Contains(custom, "movable-accordion-drag-handle") {
+		t.Error("custom accordion misses its drag handle")
+	}
+	if strings.Contains(custom, "Nessun luogo di viaggio di nozze configurato") {
+		t.Error("custom accordion shows the built-in honeymoon message")
+	}
+	honeymoon := sectionSlice(out, `id="movable-honeymoon-heading"`)
+	if !strings.Contains(honeymoon, "Nessun luogo di viaggio di nozze configurato — aggiungi almeno un luogo in Mappa Viaggio di Nozze per personalizzare questa sezione.") {
+		t.Error("honeymoon accordion misses the no-honeymoon message")
+	}
+	if strings.Contains(honeymoon, "data-bs-toggle") {
+		t.Error("greyed-out honeymoon accordion still carries data-bs-toggle")
+	}
+}
+
 func TestRenderSettingsItalian(t *testing.T) {
 	settings, content, _, _ := dashboardFixtures()
 	content.MapsEnabled = true

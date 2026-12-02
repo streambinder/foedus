@@ -454,6 +454,70 @@ func TestPlanDashboardSections(t *testing.T) {
 	}
 }
 
+func TestPlanCustomBuiltinAnchorCollision(t *testing.T) {
+	// a custom titled like a built-in section takes the "custom-"
+	// prefix, so the plan never holds the built-in anchor twice: before
+	// the fix the dashboard switch rendered the built-in honeymoon
+	// accordion twice and the custom never appeared
+	customs := []models.CustomSection{{ID: 67, Position: 3, HeaderIt: "Viaggio di nozze", HeaderEn: "Honeymoon", BodyIt: "Testo", BodyEn: "Text"}}
+	plan := planDashboardSections(customs)
+	want := []string{"#landing", "#venues", "#custom-honeymoon", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("collision order = %v, want %v", got, want)
+	}
+	if got := customSectionAnchor(plan, customs[0]); got != "#custom-honeymoon" {
+		t.Errorf("collision anchor = %q, want #custom-honeymoon", got)
+	}
+	if got := plan.before["#soundtrack"]; len(got) != 1 || got[0].ID != 67 {
+		t.Errorf("before soundtrack = %+v, want the custom section", got)
+	}
+
+	// the anchor is the same on the homepage even when the built-in
+	// does not render there: the reserved set is canonical, not the
+	// plan's built-ins
+	plan = planHomeSections("", nil, nil, false, customs, "it")
+	want = []string{"#landing", "#venues", "#custom-honeymoon"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("home collision order = %v, want %v", got, want)
+	}
+	plan = planHomeSections("https://open.spotify.com/playlist/abc123", []models.Place{{}}, []models.Place{{}}, true, customs, "en")
+	want = []string{"#landing", "#venues", "#custom-honeymoon", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("home full collision order = %v, want %v", got, want)
+	}
+
+	// two customs with the same built-in title stay distinct
+	customs = []models.CustomSection{
+		{ID: 67, Position: 2, HeaderEn: "Honeymoon", BodyEn: "One"},
+		{ID: 68, Position: 3, HeaderEn: "Honeymoon", BodyEn: "Two"},
+	}
+	plan = planDashboardSections(customs)
+	want = []string{"#landing", "#custom-honeymoon", "#venues", "#custom-honeymoon-2", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("duplicate collision order = %v, want %v", got, want)
+	}
+
+	// a custom titled "Custom Honeymoon" collides with the prefixed
+	// form, so it takes the numeric suffix instead
+	customs = []models.CustomSection{
+		{ID: 67, Position: 2, HeaderEn: "Honeymoon", BodyEn: "One"},
+		{ID: 68, Position: 3, HeaderEn: "Custom Honeymoon", BodyEn: "Two"},
+	}
+	plan = planDashboardSections(customs)
+	want = []string{"#landing", "#custom-honeymoon", "#venues", "#custom-honeymoon-2", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("prefixed collision order = %v, want %v", got, want)
+	}
+
+	// any other built-in title behaves the same way
+	customs = []models.CustomSection{{ID: 69, Position: 1, HeaderEn: "Landing", BodyEn: "Text"}}
+	plan = planDashboardSections(customs)
+	want = []string{"#custom-landing", "#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("landing collision order = %v, want %v", got, want)
+	}
+}
+
 func TestCustomSectionTextAndBackground(t *testing.T) {
 	section := models.CustomSection{
 		HeaderIt: "Titolo", SubtitleIt: "Sottotitolo", BodyIt: "Corpo",
