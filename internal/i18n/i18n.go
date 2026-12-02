@@ -52,17 +52,20 @@ var translations = map[string]map[string]string{
 
 		// dashboard - movable sections: the "Sezione" prefix and the
 		// custom-section fallback name follow the dashboard language;
-		// the seven settings-accordion names are proper nouns and read
+		// the five settings-accordion names are proper nouns and read
 		// the same in both languages.
-		"dashboard.section_prefix":           "Section",
-		"dashboard.custom_section_fallback":  "Custom section",
-		"dashboard.settings_custom_sections": "Custom Sections",
-		"dashboard.settings_honeymoon_map":   "Mappa Viaggio di Nozze",
-		"dashboard.settings_places_map":      "Mappa Luoghi",
-		"dashboard.settings_parking":         "Parking",
-		"dashboard.settings_accommodations":  "Alloggi",
-		"dashboard.settings_playlist":        "Playlist Spotify",
-		"dashboard.settings_chatbot":         "Chatbot",
+		"dashboard.section_prefix":              "Section",
+		"dashboard.custom_section_fallback":     "Custom section",
+		"dashboard.custom_section_prefix":       "Custom section",
+		"dashboard.settings_custom_sections":    "Custom Sections",
+		"dashboard.custom_sections_description": "Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections.",
+		"dashboard.custom_sections_hint":        "Positions count every homepage section, with the landing section at position 1. A section needs a header and a body text, a background image, or a body image. Sections never replace the built-in ones.",
+		"dashboard.settings_honeymoon_map":      "Mappa Viaggio di Nozze",
+		"dashboard.settings_places_map":         "Mappa Luoghi",
+		"dashboard.settings_parking":            "Parking",
+		"dashboard.settings_accommodations":     "Alloggi",
+		"dashboard.settings_playlist":           "Playlist Spotify",
+		"dashboard.settings_chatbot":            "Chatbot",
 
 		// dashboard - disabled accordions: the message names what is
 		// missing and where to add it.
@@ -406,17 +409,20 @@ var translations = map[string]map[string]string{
 
 		// dashboard - movable sections: the "Sezione" prefix and the
 		// custom-section fallback name follow the dashboard language;
-		// the seven settings-accordion names are proper nouns and read
+		// the five settings-accordion names are proper nouns and read
 		// the same in both languages.
-		"dashboard.section_prefix":           "Sezione",
-		"dashboard.custom_section_fallback":  "Sezione personalizzata",
-		"dashboard.settings_custom_sections": "Custom Sections",
-		"dashboard.settings_honeymoon_map":   "Mappa Viaggio di Nozze",
-		"dashboard.settings_places_map":      "Mappa Luoghi",
-		"dashboard.settings_parking":         "Parking",
-		"dashboard.settings_accommodations":  "Alloggi",
-		"dashboard.settings_playlist":        "Playlist Spotify",
-		"dashboard.settings_chatbot":         "Chatbot",
+		"dashboard.section_prefix":              "Sezione",
+		"dashboard.custom_section_fallback":     "Sezione personalizzata",
+		"dashboard.custom_section_prefix":       "Sezione personalizzata",
+		"dashboard.settings_custom_sections":    "Sezioni personalizzate",
+		"dashboard.custom_sections_description": "Aggiungi sezioni personalizzate in homepage con un'immagine di sfondo a tutta larghezza, un'immagine opzionale nel corpo, testi in entrambe le lingue e una posizione tra tutte le sezioni.",
+		"dashboard.custom_sections_hint":        "Le posizioni contano tutte le sezioni della homepage, con la sezione di apertura in posizione 1. Una sezione richiede un titolo e un testo, un'immagine di sfondo o un'immagine nel corpo. Le sezioni non sostituiscono mai quelle predefinite.",
+		"dashboard.settings_honeymoon_map":      "Mappa Viaggio di Nozze",
+		"dashboard.settings_places_map":         "Mappa Luoghi",
+		"dashboard.settings_parking":            "Parcheggi",
+		"dashboard.settings_accommodations":     "Alloggi",
+		"dashboard.settings_playlist":           "Playlist Spotify",
+		"dashboard.settings_chatbot":            "Chatbot",
 
 		// dashboard - disabled accordions: the message names what is
 		// missing and where to add it.
