@@ -864,7 +864,11 @@ function initMovableDrag() {
     event.preventDefault();
     submitForm(form).catch((err) => {
       console.error(err);
-      window.alert("Dashboard request failed.");
+      window.alert(
+        err instanceof Error && err.message
+          ? err.message
+          : "Dashboard request failed.",
+      );
     });
   }
 
@@ -1543,7 +1547,11 @@ function initMovableDrag() {
   window.dashboardSubmitForm = (form) => {
     submitForm(form).catch((err) => {
       console.error(err);
-      window.alert("Dashboard request failed.");
+      window.alert(
+        err instanceof Error && err.message
+          ? err.message
+          : "Dashboard request failed.",
+      );
     });
   };
   window.initDashboardImageResizers = bindManagedImageResizers;
