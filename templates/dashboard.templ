@@ -431,11 +431,12 @@ func customSectionDashboardName(section models.CustomSection, lang string, t i18
 }
 
 // customSectionFallbackTitle returns the movable accordion title
-// without the position for a custom section named by the fallback, or
-// "" when the section has a title, so the drag can renumber it.
+// prefix for a custom section named by the fallback, or "" when the
+// section has a title: the drag renumbering appends the position, so
+// the rendered title reads "Custom section — 3".
 func customSectionFallbackTitle(section models.CustomSection, lang string, t i18n.T) string {
 	if _, fallback := customSectionDashboardName(section, lang, t); fallback {
-		return t("dashboard.section_prefix") + " " + t("dashboard.custom_section_fallback")
+		return t("dashboard.custom_section_prefix") + " —"
 	}
 	return ""
 }
@@ -493,10 +494,15 @@ templ movableAccordionHeader(id, title, disabledMessage string, draggable bool) 
 }
 
 // movableCustomTitle returns the full movable accordion title of a
-// custom section: the section prefix plus its dashboard name.
+// custom section: the custom-section prefix, an em dash, and the
+// section name — or its position when the section has no title, so
+// the prefix is never duplicated.
 func movableCustomTitle(section models.CustomSection, lang string, t i18n.T) string {
-	name, _ := customSectionDashboardName(section, lang, t)
-	return t("dashboard.section_prefix") + " " + name
+	name, fallback := customSectionDashboardName(section, lang, t)
+	if fallback {
+		return t("dashboard.custom_section_prefix") + " — " + strconv.Itoa(section.Position)
+	}
+	return t("dashboard.custom_section_prefix") + " — " + name
 }
 
 // movableCustomAccordion renders one movable custom section accordion:
@@ -1170,10 +1176,10 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 			</div>
 			<div class="accordion dashboard-accordion custom-sections-accordion">
 				<div class="accordion-item settings-section">
-					@settingsAccordionHeader("settings-custom-sections", t("dashboard.settings_custom_sections"), "Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections.", "")
+					@settingsAccordionHeader("settings-custom-sections", t("dashboard.settings_custom_sections"), t("dashboard.custom_sections_description"), "")
 					<div id="settings-custom-sections-panel" class="accordion-collapse collapse" data-preserve-attr="class" data-dashboard-key="settings-custom-sections" aria-labelledby="settings-custom-sections-heading">
 						<div class="accordion-body settings-section-body">
-							<p class="muted">Positions count every homepage section, with the landing section at position 1. A section needs a header and a body text, a background image, or a body image. Sections never replace the built-in ones.</p>
+							<p class="muted">{ t("dashboard.custom_sections_hint") }</p>
 							<input type="hidden" name="custom_section_count" id="custom-section-count" value={ strconv.Itoa(len(content.CustomSections)) }/>
 							<div id="custom-sections-container">
 								if len(content.CustomSections) > 0 {
@@ -1803,17 +1809,18 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 							</div>
 							// playlist URL validator: only a Spotify playlist URL
 							// is stored, so an invalid value shows the inline
-							// error in the dashboard language and blocks the
-							// submit. It also runs on page load: a stored track
-							// URL fails the first save after deploy until it is
-							// cleared or replaced, and the dashboard must show
-							// that before the admin saves.
+							// error in the dashboard language. The submit is
+							// blocked only when the value changed: a stored
+							// track URL predates this check and must not veto
+							// saves that leave the playlist untouched — the
+							// server grandfathers the same unchanged value.
 							<script nonce={ nonce }>
 								(function () {
 									var input = document.getElementById("spotify-playlist");
 									var error = document.getElementById("spotify-playlist-error");
 									if (!input || !error) return;
 									var playlistRe = /playlist\/([a-zA-Z0-9]+)/;
+									var original = input.value.trim();
 									function validatePlaylist() {
 										var value = input.value.trim();
 										var valid = value === "" || playlistRe.test(value);
@@ -1830,7 +1837,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 									var form = input.closest("form");
 									if (form) {
 										form.addEventListener("submit", function (e) {
-											if (!validatePlaylist()) e.preventDefault();
+											if (!validatePlaylist() && input.value.trim() !== original) e.preventDefault();
 										});
 									}
 									validatePlaylist();
