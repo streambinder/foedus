@@ -988,6 +988,75 @@ func TestSaveSettingsPlaylistValidation(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsUnchangedLegacyPlaylist(t *testing.T) {
+	// a track URL stored before the playlist check existed must not
+	// veto saves that leave it untouched: the drag in the video
+	// failed because every save re-posted this stored value
+	setupDB(t)
+	configureSettings(t, func(s *models.Settings) {
+		s.SpotifyPlaylist = "https://open.spotify.com/track/1fDsrQ23eTAVFElUMaf38X"
+	})
+	if err := database.ReplaceCustomSections(database.DB, []models.CustomSection{{
+		Position: 3, HeaderIt: "Viaggio di nozze", HeaderEn: "Honeymoon trip",
+		BodyIt: "corpo", BodyEn: "body",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// the browser POST after dragging the custom section above
+	// venues: position 2, playlist re-posted unchanged
+	form := baseSettingsForm()
+	form.Set("spotify_playlist", "https://open.spotify.com/track/1fDsrQ23eTAVFElUMaf38X")
+	form.Set("custom_section_count", "1")
+	customSectionCard(form, 0, 2, "Honeymoon trip", "body")
+	form.Set("custom_section_title_show_0", "1")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("unchanged legacy playlist save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.SpotifyPlaylist != "https://open.spotify.com/track/1fDsrQ23eTAVFElUMaf38X" {
+		t.Errorf("stored playlist = %q, want the unchanged track URL", saved.SpotifyPlaylist)
+	}
+	sections, err := database.GetCustomSections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sections) != 1 || sections[0].Position != 2 {
+		t.Fatalf("saved sections = %+v, want one at position 2", sections)
+	}
+}
+
+func TestSaveSettingsChangedLegacyPlaylistRejected(t *testing.T) {
+	// the grandfathering covers only the stored value: posting a
+	// different track URL is a new playlist and still rejects
+	setupDB(t)
+	configureSettings(t, func(s *models.Settings) {
+		s.SpotifyPlaylist = "https://open.spotify.com/track/1fDsrQ23eTAVFElUMaf38X"
+	})
+	app := newTestApp()
+	defer app.Shutdown()
+
+	form := baseSettingsForm()
+	form.Set("spotify_playlist", "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 400 {
+		t.Errorf("changed track URL: status %d, want 400", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.SpotifyPlaylist != "https://open.spotify.com/track/1fDsrQ23eTAVFElUMaf38X" {
+		t.Errorf("stored playlist = %q after rejection, want the stored track URL", saved.SpotifyPlaylist)
+	}
+}
+
 func TestSaveSettingsDragOrder(t *testing.T) {
 	// pin the map gate off, so places and honeymoon stay grey and the
 	// rendered anchors are landing, venues, soundtrack, registry

@@ -1023,8 +1023,12 @@ func SaveSettings(c *fiber.Ctx) error {
 		// playlist: only a Spotify playlist URL is stored. A track,
 		// album, or artist URL has no playlist id and rejects the
 		// save, so the previous playlist stays untouched; an empty
-		// value clears the playlist.
-		if playlist := updated.SpotifyPlaylist; playlist != "" && spotifyPlaylistID(playlist) == "" {
+		// value clears the playlist. A stored value that predates
+		// this check — a track URL saved before it existed — is
+		// grandfathered: rejecting it would veto every save that
+		// leaves the playlist untouched, so only a changed value
+		// is validated.
+		if playlist := updated.SpotifyPlaylist; playlist != "" && playlist != strings.TrimSpace(settings.SpotifyPlaylist) && spotifyPlaylistID(playlist) == "" {
 			logger.Warn("settings save rejected", "field", "spotify_playlist", "value", playlist)
 			return fiber.NewError(400, "invalid spotify playlist")
 		}
