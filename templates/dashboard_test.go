@@ -584,7 +584,7 @@ func TestRenderMovableCustomSections(t *testing.T) {
 		`id="movable-custom-13"`, `id="movable-landing"`, `id="movable-custom-11"`,
 		`id="movable-venues"`, `id="movable-custom-12"`, `id="movable-soundtrack"`,
 	})
-	for _, title := range []string{"Section Gallery", "Section Plain", "Section Custom section 1"} {
+	for _, title := range []string{"Custom section — Gallery", "Custom section — Plain", "Custom section — 1"} {
 		if !strings.Contains(out, `<span class="settings-section-title">`+title+`</span>`) {
 			t.Errorf("movable custom accordion title %q is missing", title)
 		}
@@ -604,7 +604,7 @@ func TestRenderMovableCustomSections(t *testing.T) {
 	}
 	// the fallback custom carries its renumbering title; titled customs
 	// carry an empty one
-	if !strings.Contains(out, `data-fallback-title="Section Custom section"`) {
+	if !strings.Contains(out, `data-fallback-title="Custom section —"`) {
 		t.Error("fallback custom accordion misses its renumbering title")
 	}
 	if got := strings.Count(out, `data-fallback-title=""`); got != 2 {
@@ -678,9 +678,13 @@ func TestRenderMovableCustomBuiltinCollision(t *testing.T) {
 		`id="movable-custom-67"`, `id="movable-soundtrack"`,
 		`id="movable-places"`, `id="movable-honeymoon"`,
 	})
-	// both rows show the same visible title, but only the built-in is greyed
-	if got := strings.Count(out, `<span class="settings-section-title">Sezione Viaggio di nozze</span>`); got != 2 {
-		t.Errorf("Viaggio di nozze titles = %d, want 2", got)
+	// the custom and the built-in honeymoon no longer share a visible
+	// title: the custom carries the prefix, the built-in does not
+	if got := strings.Count(out, `<span class="settings-section-title">Sezione personalizzata — Viaggio di nozze</span>`); got != 1 {
+		t.Errorf("custom Viaggio di nozze titles = %d, want 1", got)
+	}
+	if got := strings.Count(out, `<span class="settings-section-title">Sezione Viaggio di nozze</span>`); got != 1 {
+		t.Errorf("built-in Viaggio di nozze titles = %d, want 1", got)
 	}
 	custom := sectionSlice(out, `id="movable-custom-67-heading"`)
 	if !strings.Contains(custom, "data-bs-toggle") {
@@ -717,7 +721,7 @@ func TestRenderSettingsItalian(t *testing.T) {
 	// the custom name follows the dashboard language, then the other one
 	content.CustomSections = []models.CustomSection{{ID: 9, Position: 1, HeaderIt: "Galleria"}}
 	out = renderSettings(t, settings, content, "it")
-	if !strings.Contains(out, `<span class="settings-section-title">Sezione Galleria</span>`) {
+	if !strings.Contains(out, `<span class="settings-section-title">Sezione personalizzata — Galleria</span>`) {
 		t.Error("italian custom accordion misses the Italian header")
 	}
 }
@@ -792,12 +796,24 @@ func TestCustomSectionDashboardName(t *testing.T) {
 	if got, fallback := customSectionDashboardName(section, "en", tr); got != "Custom section 2" || !fallback {
 		t.Errorf("fallback name = %q fallback %v, want Custom section 2 true", got, fallback)
 	}
-	if got := customSectionFallbackTitle(section, "en", tr); got != "Section Custom section" {
-		t.Errorf("fallback title = %q, want Section Custom section", got)
+	if got := customSectionFallbackTitle(section, "en", tr); got != "Custom section —" {
+		t.Errorf("fallback title = %q, want Custom section —", got)
 	}
 	section.HeaderEn = "Gallery"
 	if got := customSectionFallbackTitle(section, "en", tr); got != "" {
 		t.Errorf("titled fallback title = %q, want empty", got)
+	}
+	// the movable title prefixes the name — or the position for a
+	// section without one — and never duplicates the prefix
+	if got := movableCustomTitle(section, "en", tr); got != "Custom section — Gallery" {
+		t.Errorf("titled movable title = %q, want Custom section — Gallery", got)
+	}
+	section.HeaderEn = ""
+	if got := movableCustomTitle(section, "en", tr); got != "Custom section — 2" {
+		t.Errorf("fallback movable title = %q, want Custom section — 2", got)
+	}
+	if got := movableCustomTitle(section, "it", i18n.NewT("it")); got != "Sezione personalizzata — 2" {
+		t.Errorf("italian fallback movable title = %q, want Sezione personalizzata — 2", got)
 	}
 }
 
@@ -835,9 +851,22 @@ func TestPlaylistValidator(t *testing.T) {
 		`data-error-message="Invalid playlist URL — paste a Spotify playlist URL."`,
 		`playlist\/([a-zA-Z0-9]+)`,
 		"validatePlaylist",
+		`value="https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("playlist validator misses %q", want)
+		}
+	}
+
+	// the submit is blocked only when the value changed: the stored
+	// value is captured at page load and compared on submit, so an
+	// unchanged stored track URL no longer vetoes the save
+	for _, want := range []string{
+		`var original = input.value.trim();`,
+		`input.value.trim() !== original`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("playlist validator misses the unchanged-value comparison %q", want)
 		}
 	}
 
@@ -855,6 +884,38 @@ func TestPlaylistValidator(t *testing.T) {
 	out = renderSettings(t, settings, content, "en")
 	if !strings.Contains(out, `id="spotify-playlist-error"`) || !strings.Contains(out, "validatePlaylist") {
 		t.Error("playlist validator missing with a valid playlist stored")
+	}
+}
+
+func TestRenderCustomSectionsAccordionTranslated(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	out := renderSettings(t, settings, content, "en")
+	for _, want := range []string{
+		`<span class="settings-section-title">Custom Sections</span>`,
+		"Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections.",
+		"Positions count every homepage section, with the landing section at position 1.",
+		"Sections never replace the built-in ones.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("english custom-sections accordion misses %q", want)
+		}
+	}
+	out = renderSettings(t, settings, content, "it")
+	for _, want := range []string{
+		`<span class="settings-section-title">Sezioni personalizzate</span>`,
+		"Aggiungi sezioni personalizzate in homepage con un",
+		"testi in entrambe le lingue e una posizione tra tutte le sezioni.",
+		"Le posizioni contano tutte le sezioni della homepage, con la sezione di apertura in posizione 1.",
+		"Le sezioni non sostituiscono mai quelle predefinite.",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("italian custom-sections accordion misses %q", want)
+		}
+	}
+	// the parking accordion title follows the dashboard language too
+	out = renderSettings(t, settings, content, "it")
+	if !strings.Contains(out, `<span class="settings-section-title">Parcheggi</span>`) {
+		t.Error("italian parking accordion misses the Parcheggi title")
 	}
 }
 
