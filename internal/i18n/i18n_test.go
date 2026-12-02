@@ -46,13 +46,39 @@ func TestDashboardKeys(t *testing.T) {
 	if got := NewT("it")("dashboard.custom_section_fallback"); got != "Sezione personalizzata" {
 		t.Errorf("italian custom-section fallback = %q", got)
 	}
-	// the seven settings-accordion names are proper nouns: the same
+	// the custom-section prefix is a different role from the fallback
+	// name, even though the strings match
+	if got := NewT("en")("dashboard.custom_section_prefix"); got != "Custom section" {
+		t.Errorf("english custom-section prefix = %q", got)
+	}
+	if got := NewT("it")("dashboard.custom_section_prefix"); got != "Sezione personalizzata" {
+		t.Errorf("italian custom-section prefix = %q", got)
+	}
+	// the custom-sections accordion and the parking accordion are
+	// translated, not proper nouns
+	if got := NewT("it")("dashboard.settings_custom_sections"); got != "Sezioni personalizzate" {
+		t.Errorf("italian custom-sections accordion = %q", got)
+	}
+	if got := NewT("it")("dashboard.settings_parking"); got != "Parcheggi" {
+		t.Errorf("italian parking accordion = %q", got)
+	}
+	if got := NewT("en")("dashboard.custom_sections_description"); got != "Add your own homepage sections with a full-bleed background image, an optional body image, texts in both languages, and a position across all sections." {
+		t.Errorf("english custom-sections description = %q", got)
+	}
+	if got := NewT("it")("dashboard.custom_sections_description"); got != "Aggiungi sezioni personalizzate in homepage con un'immagine di sfondo a tutta larghezza, un'immagine opzionale nel corpo, testi in entrambe le lingue e una posizione tra tutte le sezioni." {
+		t.Errorf("italian custom-sections description = %q", got)
+	}
+	if got := NewT("en")("dashboard.custom_sections_hint"); got != "Positions count every homepage section, with the landing section at position 1. A section needs a header and a body text, a background image, or a body image. Sections never replace the built-in ones." {
+		t.Errorf("english custom-sections hint = %q", got)
+	}
+	if got := NewT("it")("dashboard.custom_sections_hint"); got != "Le posizioni contano tutte le sezioni della homepage, con la sezione di apertura in posizione 1. Una sezione richiede un titolo e un testo, un'immagine di sfondo o un'immagine nel corpo. Le sezioni non sostituiscono mai quelle predefinite." {
+		t.Errorf("italian custom-sections hint = %q", got)
+	}
+	// the five settings-accordion names are proper nouns: the same
 	// string in both languages, never the key itself
 	for _, key := range []string{
-		"dashboard.settings_custom_sections",
 		"dashboard.settings_honeymoon_map",
 		"dashboard.settings_places_map",
-		"dashboard.settings_parking",
 		"dashboard.settings_accommodations",
 		"dashboard.settings_playlist",
 		"dashboard.settings_chatbot",
