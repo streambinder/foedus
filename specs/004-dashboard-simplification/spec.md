@@ -1,6 +1,6 @@
 # 004 — Dashboard simplification: settings accordions and appearance section
 
-Status: Draft (awaits ratification)
+Status: Ratified
 Date: 2026-12-01
 Amends: none. It builds on specs/002-custom-sections/spec.md
 (ratified 2026-11-26) and specs/003-custom-section-body-image/spec.md
