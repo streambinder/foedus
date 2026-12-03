@@ -330,6 +330,140 @@ func TestSaveSettingsHeroMobileOnly(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsLetterHeroMode(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, func(s *models.Settings) { s.LetterHeroMode = models.LetterHeroModeLanding })
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// an empty field falls back to the none default
+	form := baseSettingsForm()
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("empty mode save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LetterHeroMode != models.LetterHeroModeNone {
+		t.Errorf("empty mode saved as %q, want none", saved.LetterHeroMode)
+	}
+
+	for _, mode := range []string{models.LetterHeroModeLanding, models.LetterHeroModeCustom} {
+		form := baseSettingsForm()
+		form.Set("letter_hero_mode", mode)
+		status, _, _ := postForm(t, app, "/dashboard/settings", form)
+		if status != 302 {
+			t.Fatalf("mode %q save: status %d, want 302", mode, status)
+		}
+		saved, err := database.GetSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.LetterHeroMode != mode {
+			t.Errorf("mode saved as %q, want %q", saved.LetterHeroMode, mode)
+		}
+	}
+
+	// a value outside the set is refused and the previous mode stays
+	form = baseSettingsForm()
+	form.Set("letter_hero_mode", "homepage")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 400 {
+		t.Fatalf("invalid mode save: status %d, want 400", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LetterHeroMode != models.LetterHeroModeCustom {
+		t.Errorf("mode changed after rejection: %q, want custom", saved.LetterHeroMode)
+	}
+}
+
+func TestSaveSettingsLetterHeroImages(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// custom with both sides uploaded stores both media ids
+	form := baseSettingsForm()
+	form.Set("letter_hero_mode", "custom")
+	form.Set("letter_hero_desktop_image", pngDataURI(t, "letter-desktop"))
+	form.Set("letter_hero_mobile_image", pngDataURI(t, "letter-mobile"))
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("custom save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	desktopID, mobileID := saved.LetterHeroDesktopMediaID, saved.LetterHeroMobileMediaID
+	if desktopID == 0 || mobileID == 0 {
+		t.Fatalf("custom letter hero ids = %d/%d, want both set", desktopID, mobileID)
+	}
+
+	// a mode change to none keeps both stored ids: the fields stay in
+	// the DOM and keep posting their ids
+	form = baseSettingsForm()
+	form.Set("letter_hero_mode", "none")
+	form.Set("letter_hero_desktop_media_id", strconv.Itoa(desktopID))
+	form.Set("letter_hero_mobile_media_id", strconv.Itoa(mobileID))
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("mode change save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LetterHeroMode != models.LetterHeroModeNone || saved.LetterHeroDesktopMediaID != desktopID || saved.LetterHeroMobileMediaID != mobileID {
+		t.Errorf("mode change saved as %q/%d/%d, want none/%d/%d",
+			saved.LetterHeroMode, saved.LetterHeroDesktopMediaID, saved.LetterHeroMobileMediaID, desktopID, mobileID)
+	}
+
+	// removing one side stores 0 for it and deletes its media row
+	form = baseSettingsForm()
+	form.Set("letter_hero_mode", "custom")
+	form.Set("letter_hero_desktop_media_id", "")
+	form.Set("letter_hero_mobile_media_id", strconv.Itoa(mobileID))
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("removal save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LetterHeroDesktopMediaID != 0 || saved.LetterHeroMobileMediaID != mobileID {
+		t.Errorf("letter hero ids after removal = %d/%d, want 0/%d",
+			saved.LetterHeroDesktopMediaID, saved.LetterHeroMobileMediaID, mobileID)
+	}
+	if _, err := database.GetMedia(desktopID); err == nil {
+		t.Error("removed letter hero desktop media row still exists")
+	}
+
+	// a save with only one side stores that side and 0 for the other
+	form = baseSettingsForm()
+	form.Set("letter_hero_mode", "custom")
+	form.Set("letter_hero_desktop_image", pngDataURI(t, "letter-desktop-again"))
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("one-sided save: status %d, want 302", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LetterHeroDesktopMediaID == 0 || saved.LetterHeroMobileMediaID != 0 {
+		t.Errorf("one-sided letter hero ids = %d/%d, want set/0",
+			saved.LetterHeroDesktopMediaID, saved.LetterHeroMobileMediaID)
+	}
+}
+
 func TestSaveSettingsCustomSections(t *testing.T) {
 	setupDB(t)
 	configureSettings(t, nil)
@@ -697,6 +831,7 @@ func TestCollectExistingMediaIDs(t *testing.T) {
 	settings := models.Settings{
 		CeremonyMediaID: 1, ReceptionMediaID: 2, SharePreviewMediaID: 3,
 		StampMediaID: 4, FloraBlMediaID: 0, FloraTrMediaID: 5,
+		LetterHeroDesktopMediaID: 10, LetterHeroMobileMediaID: 11,
 	}
 	content := templates.SettingsContent{
 		Places:          []models.Place{{MediaID: 6}, {MediaID: 0}, {MediaID: 6}},
@@ -704,13 +839,13 @@ func TestCollectExistingMediaIDs(t *testing.T) {
 		HeroBackgrounds: []models.HeroBackground{{DesktopMediaID: 8, MobileMediaID: 9}, {DesktopMediaID: 8}},
 	}
 	ids := collectExistingMediaIDs(settings, content)
-	for _, want := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9} {
+	for _, want := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11} {
 		if _, ok := ids[want]; !ok {
 			t.Errorf("id %d missing from %v", want, ids)
 		}
 	}
-	if len(ids) != 9 {
-		t.Errorf("collected %d ids, want 9 unique", len(ids))
+	if len(ids) != 11 {
+		t.Errorf("collected %d ids, want 11 unique", len(ids))
 	}
 	empty := collectExistingMediaIDs(models.Settings{}, templates.SettingsContent{})
 	if len(empty) != 0 {
