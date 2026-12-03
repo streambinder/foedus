@@ -1230,6 +1230,56 @@ function initMovableDrag() {
     );
     bindManagedImageResizers();
     initAppearanceColorFields();
+    initLetterHeroFields();
+  }
+
+  // Letter hero image: the Custom uploads show only when the dropdown is
+  // custom, and each side has a remove button that clears its stored
+  // media id, mirroring clearForRemove in bindImageResize.
+  function initLetterHeroFields() {
+    const select = document.getElementById("letter-hero-mode");
+    const wrapper = document.getElementById("letter-hero-fields");
+    if (!select || !wrapper) return;
+    if (select.dataset.letterHeroBound !== "true") {
+      select.dataset.letterHeroBound = "true";
+      select.addEventListener("change", () => {
+        wrapper.hidden = select.value !== "custom";
+      });
+    }
+    wrapper.hidden = select.value !== "custom";
+    ["desktop", "mobile"].forEach((side) => {
+      const removeBtn = document.getElementById(`letter-hero-${side}-remove`);
+      if (!removeBtn || removeBtn.dataset.bound === "true") return;
+      removeBtn.dataset.bound = "true";
+      removeBtn.addEventListener("click", () => {
+        const dataInput = document.getElementById(`letter-hero-${side}-data`);
+        const mediaIdInput = document.getElementById(
+          `letter-hero-${side}-media-id`,
+        );
+        const previewImg = document.getElementById(
+          `letter-hero-${side}-preview`,
+        );
+        const fileInput = wrapper.querySelector(
+          `.managed-image-file[data-target-input="letter-hero-${side}-data"]`,
+        );
+        if (dataInput) dataInput.value = "";
+        if (mediaIdInput) mediaIdInput.value = "";
+        if (previewImg) clearPreviewImage(previewImg);
+        removeBtn.style.display = "none";
+        if (fileInput) fileInput.value = "";
+      });
+      // a fresh pick re-arms the remove button, as bindImageResize
+      // shows it after a new file is chosen.
+      const fileInput = wrapper.querySelector(
+        `.managed-image-file[data-target-input="letter-hero-${side}-data"]`,
+      );
+      if (fileInput && fileInput.dataset.removeBound !== "true") {
+        fileInput.dataset.removeBound = "true";
+        fileInput.addEventListener("change", () => {
+          if (fileInput.files?.[0]) removeBtn.style.display = "";
+        });
+      }
+    });
   }
 
   // Native colour pickers in the Appearance section: keep the hex readout next

@@ -200,6 +200,86 @@ func TestRenderSettingsAccordionsOrder(t *testing.T) {
 	}
 }
 
+// The "Pagina Invito" accordion shows the letter hero dropdown after the
+// page background colour and before the translation rows, with the three
+// translated options and none selected for a fresh row; custom reveals
+// the two managed uploads, while none and landing keep them in the DOM
+// inside a hidden wrapper.
+func TestRenderLetterHeroDashboard(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.HomepageLabels = map[string]map[string]string{}
+
+	invite := func() string {
+		return sectionSlice(renderSettings(t, settings, content, "en"), `id="page-invitation-heading"`)
+	}
+
+	// fresh row: the dropdown sits between the page background colour
+	// and the translation rows, with none selected
+	out := invite()
+	bgIdx := strings.Index(out, `name="page_bg_color"`)
+	modeIdx := strings.Index(out, `name="letter_hero_mode"`)
+	titleIdx := strings.Index(out, `name="homepage_label_en_invitation.title"`)
+	if bgIdx < 0 || modeIdx < 0 || titleIdx < 0 || !(bgIdx < modeIdx && modeIdx < titleIdx) {
+		t.Errorf("letter hero dropdown order bg %d mode %d title %d", bgIdx, modeIdx, titleIdx)
+	}
+	for _, want := range []string{
+		`id="letter-hero-mode"`,
+		`<option value="none" selected>None</option>`,
+		`<option value="landing">Landing images</option>`,
+		`<option value="custom">Custom images</option>`,
+		`Show a photo above the letter text: none, one of the landing images, or your own desktop and mobile images.`,
+		`name="letter_hero_desktop_media_id"`,
+		`name="letter_hero_mobile_media_id"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("invitation accordion misses %q", want)
+		}
+	}
+	// none: the fields stay in the DOM inside a hidden wrapper
+	if !strings.Contains(out, `id="letter-hero-fields" hidden`) {
+		t.Error("letter hero fields are not hidden for mode none")
+	}
+
+	// landing: still hidden
+	settings.LetterHeroMode = models.LetterHeroModeLanding
+	out = invite()
+	if !strings.Contains(out, `id="letter-hero-fields" hidden`) {
+		t.Error("letter hero fields are not hidden for mode landing")
+	}
+	if !strings.Contains(out, `<option value="landing" selected>`) {
+		t.Error("landing mode renders without the landing option selected")
+	}
+
+	// custom: the wrapper shows, with the hero data values and a remove
+	// button per side
+	settings.LetterHeroMode = models.LetterHeroModeCustom
+	settings.LetterHeroDesktopMediaID = 41
+	settings.LetterHeroMobileMediaID = 42
+	out = invite()
+	if strings.Contains(out, `id="letter-hero-fields" hidden`) {
+		t.Error("letter hero fields stay hidden for mode custom")
+	}
+	for _, want := range []string{
+		`<option value="custom" selected>Custom images</option>`,
+		`data-format="image/jpeg"`,
+		`data-quality="0.78"`,
+		`data-max-width="1600"`,
+		`data-max-height="900"`,
+		`data-max-bytes="262144"`,
+		`data-max-width="1080"`,
+		`data-max-height="1440"`,
+		`data-max-bytes="196608"`,
+		`id="letter-hero-desktop-remove"`,
+		`id="letter-hero-mobile-remove"`,
+		`value="41"`,
+		`value="42"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("custom letter hero fields miss %q", want)
+		}
+	}
+}
+
 func TestRenderSettingsAccordionGates(t *testing.T) {
 	settings, content, _, _ := dashboardFixtures()
 
