@@ -174,9 +174,9 @@ func TestRenderWriteErrorSweeps(t *testing.T) {
 	sweepComponent(t, "custom section body image", CustomSection(homeSettings, models.CustomSection{ID: 11, Position: 6, HeaderEn: "Body image", BodyMediaID: 45}, customPlan, "en"))
 
 	inv, invPolls := invitationFixtures()
-	sweepComponent(t, "invitation form", Invitation(inv, fullSettings(), invPolls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", ""))
-	sweepComponent(t, "invitation viewed", Invitation(inv, fullSettings(), invPolls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
-	sweepComponent(t, "invitation minimal", Invitation(inv, models.Settings{GroomName: "A", BrideName: "B"}, invPolls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	sweepComponent(t, "invitation form", Invitation(inv, fullSettings(), invPolls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", "", models.HeroBackground{}))
+	sweepComponent(t, "invitation viewed", Invitation(inv, fullSettings(), invPolls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", "", models.HeroBackground{}))
+	sweepComponent(t, "invitation minimal", Invitation(inv, models.Settings{GroomName: "A", BrideName: "B"}, invPolls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 
 	sweepComponent(t, "ceremony full", Ceremony(fullSettings(), i18n.NewT("en"), "en", ogMeta))
 	sweepComponent(t, "ceremony empty", Ceremony(models.Settings{}, i18n.NewT("en"), "en", OGMeta{}))
@@ -226,7 +226,7 @@ func TestRenderWriteErrorSweeps(t *testing.T) {
 		"home.honeymoon_description": "After the party",
 	})
 	sweepComponent(t, "home overrides", Home(homeSettings, homeContent, homeItems, homeClaimed, true, false, false, "", false, overrideTranslator, "en", OGMeta{}))
-	sweepComponent(t, "invitation no media", Invitation(inv, noMediaSettings, invPolls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	sweepComponent(t, "invitation no media", Invitation(inv, noMediaSettings, invPolls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 
 	// the two form building blocks only ever render as dashboard children;
 	// sweeping them directly covers their own guards and error returns
@@ -365,7 +365,7 @@ func TestRenderWriteErrorSweepsLongData(t *testing.T) {
 	invSettings.CeremonyLocation = pad(invSettings.CeremonyLocation)
 	invSettings.ReceptionAddress = pad(invSettings.ReceptionAddress)
 	invSettings.ReceptionLocation = pad(invSettings.ReceptionLocation)
-	sweepComponent(t, "invitation long", Invitation(inv, invSettings, invPolls, false, false, i18n.NewT("en"), "en", ogMeta, pad("Title"), ""))
+	sweepComponent(t, "invitation long", Invitation(inv, invSettings, invPolls, false, false, i18n.NewT("en"), "en", ogMeta, pad("Title"), "", models.HeroBackground{}))
 	sweepComponent(t, "ceremony long", Ceremony(invSettings, i18n.NewT("it"), "it", ogMeta))
 }
 
@@ -423,7 +423,7 @@ func sweepPhaseFixtures(t *testing.T, size int) {
 	sweepComponent(t, "home full phase", Home(homeSettings, homeContent, homeItems, homeClaimed, true, true, true, "/CODE1?no_redirect=1", true, i18n.NewT("en"), "en", ogMeta))
 
 	inv, invPolls := invitationFixtures()
-	sweepComponent(t, "invitation form phase", Invitation(inv, fullSettings(), invPolls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", ""))
+	sweepComponent(t, "invitation form phase", Invitation(inv, fullSettings(), invPolls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", "", models.HeroBackground{}))
 	sweepComponent(t, "dashboard empty phase", Dashboard(models.Settings{}, SettingsContent{}, nil,
 		nil, 1, 1, 0, 0,
 		nil, 1, 1, nil,
@@ -433,7 +433,7 @@ func sweepPhaseFixtures(t *testing.T, size int) {
 		0, 0, 0, 0,
 		1, 1, "", "", "", "", i18n.NewT("en"), "en"))
 	sweepComponent(t, "ceremony phase", Ceremony(fullSettings(), i18n.NewT("en"), "en", ogMeta))
-	sweepComponent(t, "invitation viewed phase", Invitation(inv, fullSettings(), invPolls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	sweepComponent(t, "invitation viewed phase", Invitation(inv, fullSettings(), invPolls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", "", models.HeroBackground{}))
 	translator := i18n.NewT("en")
 	sweepComponent(t, "edit gift phase", EditGift(models.Gift{ID: 4, Amount: 50, Donor: "Alice", RegistryItemID: intPtr(2), Confirmed: true},
 		[]models.RegistryItem{{ID: 1, Name: "Toaster"}, {ID: 2, Name: "Lamp"}}, fullSettings(), "csrf", "nonce", translator, "en"))

@@ -50,7 +50,7 @@ func TestRenderInvitationEffectsSplit(t *testing.T) {
 			settings := fullSettings()
 			settings.LetterTextureOff = tc.textureOff
 			settings.LetterDimmingOff = tc.dimmingOff
-			out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "Title", ""))
+			out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "Title", "", models.HeroBackground{}))
 			classes := elementClasses(t, out, "envelope-overlay")
 			if hasClass(classes, "letter-texture-off") != tc.textureOff {
 				t.Errorf("overlay classes %q carry letter-texture-off, want %v", classes, tc.textureOff)
@@ -60,6 +60,10 @@ func TestRenderInvitationEffectsSplit(t *testing.T) {
 			}
 			if strings.Contains(out, "letter-effects-off") {
 				t.Error("invitation carries the combined letter-effects-off class")
+			}
+			// the zero hero pair renders no letter hero image
+			if strings.Contains(out, "letter-hero-image") {
+				t.Error("invitation with no hero pair renders the letter hero image")
 			}
 		})
 	}
