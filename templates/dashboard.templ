@@ -2321,6 +2321,71 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 								<button type="button" class="appearance-color-reset outline secondary" data-color-reset="page-bg-color" data-default-color={ models.DefaultPageBgColor }>{ t("btn.reset_default") }</button>
 							</div>
 							<p class="muted">{ t("appearance.page_bg_color_description") }</p>
+							<label for="letter-hero-mode">{ t("label.letter_hero") }</label>
+							<select name="letter_hero_mode" id="letter-hero-mode">
+								<option value="none" selected?={ settings.LetterHeroMode == "none" || settings.LetterHeroMode == "" }>{ t("letter_hero.none") }</option>
+								<option value="landing" selected?={ settings.LetterHeroMode == "landing" }>{ t("letter_hero.landing") }</option>
+								<option value="custom" selected?={ settings.LetterHeroMode == "custom" }>{ t("letter_hero.custom") }</option>
+							</select>
+							<p class="muted">{ t("dashboard.letter_hero_description") }</p>
+							<div id="letter-hero-fields" hidden?={ settings.LetterHeroMode != "custom" }>
+								<div class="grid hero-background-grid">
+									<div>
+										<label>{ t("label.letter_hero_desktop") }</label>
+										<div class="managed-image-field">
+											<input
+												type="file"
+												accept="image/*"
+												class="managed-image-file"
+												data-target-input="letter-hero-desktop-data"
+												data-preview-target="letter-hero-desktop-preview"
+												data-media-id-input="letter-hero-desktop-media-id"
+												data-format="image/jpeg"
+												data-quality="0.78"
+												data-max-width="1600"
+												data-max-height="900"
+												data-max-bytes="262144"
+											/>
+											<input type="hidden" name="letter_hero_desktop_image" id="letter-hero-desktop-data"/>
+											<input type="hidden" name="letter_hero_desktop_media_id" id="letter-hero-desktop-media-id" value={ mediaIDValue(settings.LetterHeroDesktopMediaID) }/>
+											if settings.LetterHeroDesktopMediaID > 0 {
+												<img class="hero-background-preview dashboard-lazy-image" id="letter-hero-desktop-preview" data-src={ publicImageURL(settings.LetterHeroDesktopMediaID) } loading="lazy" decoding="async" alt="desktop letter hero preview"/>
+												<button type="button" id="letter-hero-desktop-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+											} else {
+												<img class="hero-background-preview" id="letter-hero-desktop-preview" style="display:none" alt="desktop letter hero preview"/>
+												<button type="button" id="letter-hero-desktop-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+											}
+										</div>
+									</div>
+									<div>
+										<label>{ t("label.letter_hero_mobile") }</label>
+										<div class="managed-image-field">
+											<input
+												type="file"
+												accept="image/*"
+												class="managed-image-file"
+												data-target-input="letter-hero-mobile-data"
+												data-preview-target="letter-hero-mobile-preview"
+												data-media-id-input="letter-hero-mobile-media-id"
+												data-format="image/jpeg"
+												data-quality="0.78"
+												data-max-width="1080"
+												data-max-height="1440"
+												data-max-bytes="196608"
+											/>
+											<input type="hidden" name="letter_hero_mobile_image" id="letter-hero-mobile-data"/>
+											<input type="hidden" name="letter_hero_mobile_media_id" id="letter-hero-mobile-media-id" value={ mediaIDValue(settings.LetterHeroMobileMediaID) }/>
+											if settings.LetterHeroMobileMediaID > 0 {
+												<img class="hero-background-preview hero-background-preview-portrait dashboard-lazy-image" id="letter-hero-mobile-preview" data-src={ publicImageURL(settings.LetterHeroMobileMediaID) } loading="lazy" decoding="async" alt="mobile letter hero preview"/>
+												<button type="button" id="letter-hero-mobile-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+											} else {
+												<img class="hero-background-preview hero-background-preview-portrait" id="letter-hero-mobile-preview" style="display:none" alt="mobile letter hero preview"/>
+												<button type="button" id="letter-hero-mobile-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+											}
+										</div>
+									</div>
+								</div>
+							</div>
 							@labelTranslationRow("invitation.title", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 							@labelTranslationRow("invitation.rsvp", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
 							@labelTranslationRow("invitation.rsvp_description", content.HomepageLabels, i18n.Defaults("en"), i18n.Defaults("it"))
