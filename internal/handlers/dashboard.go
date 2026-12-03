@@ -617,6 +617,8 @@ func collectExistingMediaIDs(settings models.Settings, content templates.Setting
 	add(settings.StampMediaID)
 	add(settings.FloraBlMediaID)
 	add(settings.FloraTrMediaID)
+	add(settings.LetterHeroDesktopMediaID)
+	add(settings.LetterHeroMobileMediaID)
 	for _, place := range slices.Concat(content.Places, content.Honeymoon) {
 		add(place.MediaID)
 	}
@@ -1007,6 +1009,7 @@ func SaveSettings(c *fiber.Ctx) error {
 		}{
 			{"hero_text_anchor", models.DefaultHeroTextAnchor, models.IsHeroTextAnchor, &updated.HeroTextAnchor},
 			{"gifts_mode", models.DefaultGiftsMode, models.IsGiftsMode, &updated.GiftsMode},
+			{"letter_hero_mode", models.DefaultLetterHeroMode, models.IsLetterHeroMode, &updated.LetterHeroMode},
 		} {
 			raw := strings.TrimSpace(c.FormValue(enumField.field))
 			switch {
@@ -1128,7 +1131,7 @@ func SaveSettings(c *fiber.Ctx) error {
 			}
 		}
 
-		// the six single-image fields resolve inside the tx: each may insert new
+		// the eight single-image fields resolve inside the tx: each may insert new
 		// bytes or drop the row it replaces. The two flora fields resolve
 		// through their own wrapper, which repairs fake transparency first.
 		for _, image := range []struct {
@@ -1143,6 +1146,8 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"stamp", settings.StampMediaID, &updated.StampMediaID, false},
 			{"flora_bl", settings.FloraBlMediaID, &updated.FloraBlMediaID, true},
 			{"flora_tr", settings.FloraTrMediaID, &updated.FloraTrMediaID, true},
+			{"letter_hero_desktop", settings.LetterHeroDesktopMediaID, &updated.LetterHeroDesktopMediaID, false},
+			{"letter_hero_mobile", settings.LetterHeroMobileMediaID, &updated.LetterHeroMobileMediaID, false},
 		} {
 			var mediaID int
 			var err error
