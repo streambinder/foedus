@@ -13,6 +13,7 @@ const settingsColumns = `groom_name, bride_name,
 	bank_account_iban, bank_account_holder, spotify_playlist, share_preview_media_id,
 	envelope_color, page_bg_color, home_bg_color, stamp_media_id, flora_bl_media_id, flora_tr_media_id,
 	hero_text_anchor, gifts_mode,
+	letter_hero_mode, letter_hero_desktop_media_id, letter_hero_mobile_media_id,
 	hero_kicker_hidden, hero_kicker_size, hero_names_hidden, hero_names_size,
 	hero_date_hidden, hero_date_size, hero_time_hidden, hero_time_size,
 	gift_title_hidden, gift_title_size, gift_subtitle_hidden, gift_subtitle_size,
@@ -41,7 +42,7 @@ func seedSettings() {
 
 func GetSettings() (models.Settings, error) {
 	var settings models.Settings
-	var ceremonyMediaID, receptionMediaID, sharePreviewMediaID, stampMediaID, floraBlMediaID, floraTrMediaID sql.NullInt64
+	var ceremonyMediaID, receptionMediaID, sharePreviewMediaID, stampMediaID, floraBlMediaID, floraTrMediaID, letterHeroDesktopMediaID, letterHeroMobileMediaID sql.NullInt64
 	err := DB.QueryRow(`SELECT `+settingsColumns+` FROM settings WHERE id = 1`).Scan(
 		&settings.GroomName, &settings.BrideName,
 		&settings.CeremonyDatetime, &settings.CeremonyAddress, &settings.CeremonyLocation,
@@ -53,6 +54,7 @@ func GetSettings() (models.Settings, error) {
 		&settings.EnvelopeColor, &settings.PageBgColor, &settings.HomeBgColor,
 		&stampMediaID, &floraBlMediaID, &floraTrMediaID,
 		&settings.HeroTextAnchor, &settings.GiftsMode,
+		&settings.LetterHeroMode, &letterHeroDesktopMediaID, &letterHeroMobileMediaID,
 		&settings.HeroKickerHidden, &settings.HeroKickerSize,
 		&settings.HeroNamesHidden, &settings.HeroNamesSize,
 		&settings.HeroDateHidden, &settings.HeroDateSize,
@@ -85,6 +87,8 @@ func GetSettings() (models.Settings, error) {
 	settings.StampMediaID = idOrZero(stampMediaID)
 	settings.FloraBlMediaID = idOrZero(floraBlMediaID)
 	settings.FloraTrMediaID = idOrZero(floraTrMediaID)
+	settings.LetterHeroDesktopMediaID = idOrZero(letterHeroDesktopMediaID)
+	settings.LetterHeroMobileMediaID = idOrZero(letterHeroMobileMediaID)
 	return settings, nil
 }
 
@@ -100,6 +104,7 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 			envelope_color = ?, page_bg_color = ?, home_bg_color = ?,
 			stamp_media_id = ?, flora_bl_media_id = ?, flora_tr_media_id = ?,
 			hero_text_anchor = ?, gifts_mode = ?,
+			letter_hero_mode = ?, letter_hero_desktop_media_id = ?, letter_hero_mobile_media_id = ?,
 			hero_kicker_hidden = ?, hero_kicker_size = ?,
 			hero_names_hidden = ?, hero_names_size = ?,
 			hero_date_hidden = ?, hero_date_size = ?,
@@ -134,6 +139,7 @@ func UpdateSettings(q Querier, settings models.Settings) error {
 		nullableID(settings.StampMediaID),
 		nullableID(settings.FloraBlMediaID), nullableID(settings.FloraTrMediaID),
 		settings.HeroTextAnchor, settings.GiftsMode,
+		settings.LetterHeroMode, nullableID(settings.LetterHeroDesktopMediaID), nullableID(settings.LetterHeroMobileMediaID),
 		settings.HeroKickerHidden, settings.HeroKickerSize,
 		settings.HeroNamesHidden, settings.HeroNamesSize,
 		settings.HeroDateHidden, settings.HeroDateSize,

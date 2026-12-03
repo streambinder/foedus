@@ -81,15 +81,21 @@ var translations = map[string]map[string]string{
 		"dashboard.invalid_playlist": "Invalid playlist URL — paste a Spotify playlist URL.",
 
 		// dashboard - labels
-		"label.spouses":        "Couple's Names",
-		"label.ceremony":       "Ceremony",
-		"label.reception":      "Celebration",
-		"label.envelope_color": "Envelope colour",
-		"label.page_bg_color":  "Invitation page background",
-		"label.home_bg_color":  "Homepage background",
-		"label.stamp":          "Envelope stamp",
-		"label.flora_bl":       "Corner decoration · bottom-left",
-		"label.flora_tr":       "Corner decoration · top-right",
+		"label.spouses":             "Couple's Names",
+		"label.ceremony":            "Ceremony",
+		"label.reception":           "Celebration",
+		"label.envelope_color":      "Envelope colour",
+		"label.page_bg_color":       "Invitation page background",
+		"label.home_bg_color":       "Homepage background",
+		"label.stamp":               "Envelope stamp",
+		"label.flora_bl":            "Corner decoration · bottom-left",
+		"label.flora_tr":            "Corner decoration · top-right",
+		"label.letter_hero":         "Letter hero image",
+		"letter_hero.none":          "None",
+		"letter_hero.landing":       "Landing images",
+		"letter_hero.custom":        "Custom images",
+		"label.letter_hero_desktop": "Letter hero image — desktop",
+		"label.letter_hero_mobile":  "Letter hero image — mobile",
 
 		// appearance section - descriptions
 		"appearance.envelope_color_description": "Base colour of the animated envelope on the invitation page. Shadows and highlights derive from it automatically.",
@@ -97,6 +103,7 @@ var translations = map[string]map[string]string{
 		"appearance.home_bg_color_description":  "Background of the homepage, behind the scrolling sections.",
 		"appearance.stamp_description":          "Replaces the wax seal on the invitation envelope. Remove restores the default.",
 		"appearance.flora_description":          "Replaces the built-in eucalyptus corner graphic on the homepage and ceremony pages. Upload one image for this corner: a full frame works too, because the site crops the image to this corner, blends its background into the page and removes fake transparency grids. Remove restores the default.",
+		"dashboard.letter_hero_description":     "Show a photo above the letter text: none, one of the landing images, or your own desktop and mobile images.",
 
 		// dashboard - counters
 		"counter.rsvp":              "RSVP",
@@ -438,15 +445,21 @@ var translations = map[string]map[string]string{
 		"dashboard.invalid_playlist": "URL playlist non valido — incolla l'URL di una playlist Spotify.",
 
 		// dashboard - labels
-		"label.spouses":        "Nomi degli sposi",
-		"label.ceremony":       "Rito",
-		"label.reception":      "Festa",
-		"label.envelope_color": "Colore della busta",
-		"label.page_bg_color":  "Sfondo della pagina dell'invito",
-		"label.home_bg_color":  "Sfondo della homepage",
-		"label.stamp":          "Timbro della busta",
-		"label.flora_bl":       "Decorazione angolare · in basso a sinistra",
-		"label.flora_tr":       "Decorazione angolare · in alto a destra",
+		"label.spouses":             "Nomi degli sposi",
+		"label.ceremony":            "Rito",
+		"label.reception":           "Festa",
+		"label.envelope_color":      "Colore della busta",
+		"label.page_bg_color":       "Sfondo della pagina dell'invito",
+		"label.home_bg_color":       "Sfondo della homepage",
+		"label.stamp":               "Timbro della busta",
+		"label.flora_bl":            "Decorazione angolare · in basso a sinistra",
+		"label.flora_tr":            "Decorazione angolare · in alto a destra",
+		"label.letter_hero":         "Immagine hero della lettera",
+		"letter_hero.none":          "Nessuna",
+		"letter_hero.landing":       "Immagini della landing",
+		"letter_hero.custom":        "Immagini personalizzate",
+		"label.letter_hero_desktop": "Immagine hero della lettera — desktop",
+		"label.letter_hero_mobile":  "Immagine hero della lettera — mobile",
 
 		// appearance section - descriptions
 		"appearance.envelope_color_description": "Colore di base della busta animata nella pagina dell'invito. Ombre e riflessi derivano automaticamente.",
@@ -454,6 +467,7 @@ var translations = map[string]map[string]string{
 		"appearance.home_bg_color_description":  "Sfondo della homepage, dietro le sezioni a scorrimento.",
 		"appearance.stamp_description":          "Sostituisce il sigillo di ceralacca sulla busta dell'invito. Rimuovi per tornare al default.",
 		"appearance.flora_description":          "Sostituisce la grafica d'eucalipto predefinita negli angoli di homepage e pagina del rito. Carica un'immagine per questo angolo: va bene anche una cornice intera, perché il sito ritaglia l'immagine su questo angolo, ne fonde lo sfondo con la pagina e rimuove le griglie di finta trasparenza. Rimuovi per tornare al default.",
+		"dashboard.letter_hero_description":     "Mostra una foto sopra il testo della lettera: nessuna, una delle immagini della landing, oppure immagini desktop e mobile personalizzate.",
 
 		// dashboard - counters
 		"counter.rsvp":              "RSVP",

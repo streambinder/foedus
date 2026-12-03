@@ -34,6 +34,17 @@ const (
 // DefaultGiftsMode is the mode a fresh settings row carries.
 const DefaultGiftsMode = GiftsModeStandard
 
+// Letter hero image modes: none renders no image, landing reuses the
+// homepage hero pool, custom uses the stored desktop/mobile pair.
+const (
+	LetterHeroModeNone    = "none"
+	LetterHeroModeLanding = "landing"
+	LetterHeroModeCustom  = "custom"
+)
+
+// DefaultLetterHeroMode is the mode a fresh settings row carries.
+const DefaultLetterHeroMode = LetterHeroModeNone
+
 // Text sizes are percents of the element's default size: 100 is the
 // current rendering, 50-200 the range the dashboard accepts.
 const (
@@ -70,6 +81,15 @@ func IsHeroTextAnchor(s string) bool {
 func IsGiftsMode(s string) bool {
 	switch s {
 	case GiftsModeStandard, GiftsModeCoordinate:
+		return true
+	}
+	return false
+}
+
+// IsLetterHeroMode reports whether s is a valid letter hero image mode.
+func IsLetterHeroMode(s string) bool {
+	switch s {
+	case LetterHeroModeNone, LetterHeroModeLanding, LetterHeroModeCustom:
 		return true
 	}
 	return false
@@ -128,6 +148,14 @@ type Settings struct {
 	// read from an older row falls back the same way at render time.
 	HeroTextAnchor string
 	GiftsMode      string
+	// Letter hero image: none renders no image and is the default a fresh
+	// row carries; an empty value read from a row written before the
+	// columns existed falls back the same way at render time, as
+	// HeroTextAnchor and GiftsMode already do. The custom pair holds the
+	// media ids of the desktop and mobile uploads (0 means no image).
+	LetterHeroMode           string
+	LetterHeroDesktopMediaID int
+	LetterHeroMobileMediaID  int
 	// Per-element text display of the built-in landing and gift sections.
 	// Hidden flags default to false (shown) and sizes to 100 (%): the zero
 	// value of Settings renders exactly like the site before these fields

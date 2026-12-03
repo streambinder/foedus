@@ -141,6 +141,30 @@ func TestDashboardKeys(t *testing.T) {
 	if got := NewT("it")("dashboard.invalid_playlist"); got != "URL playlist non valido — incolla l'URL di una playlist Spotify." {
 		t.Errorf("italian invalid playlist = %q", got)
 	}
+	// the letter hero image keys carry their exact wordings in both languages
+	for _, tc := range []struct {
+		key    string
+		en, it string
+	}{
+		{"label.letter_hero", "Letter hero image", "Immagine hero della lettera"},
+		{"letter_hero.none", "None", "Nessuna"},
+		{"letter_hero.landing", "Landing images", "Immagini della landing"},
+		{"letter_hero.custom", "Custom images", "Immagini personalizzate"},
+		{"label.letter_hero_desktop", "Letter hero image — desktop", "Immagine hero della lettera — desktop"},
+		{"label.letter_hero_mobile", "Letter hero image — mobile", "Immagine hero della lettera — mobile"},
+		{
+			"dashboard.letter_hero_description",
+			"Show a photo above the letter text: none, one of the landing images, or your own desktop and mobile images.",
+			"Mostra una foto sopra il testo della lettera: nessuna, una delle immagini della landing, oppure immagini desktop e mobile personalizzate.",
+		},
+	} {
+		if got := NewT("en")(tc.key); got != tc.en {
+			t.Errorf("english %s = %q, want %q", tc.key, got, tc.en)
+		}
+		if got := NewT("it")(tc.key); got != tc.it {
+			t.Errorf("italian %s = %q, want %q", tc.key, got, tc.it)
+		}
+	}
 }
 
 func TestNewTWithOverrides(t *testing.T) {

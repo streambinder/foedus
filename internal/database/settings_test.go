@@ -357,6 +357,77 @@ func TestSettingsAnchorAndGiftsModeRoundTrip(t *testing.T) {
 	}
 }
 
+// The letter hero mode and the custom desktop/mobile pair round-trip
+// through UpdateSettings and GetSettings; a seeded row carries the
+// none default with both media ids 0.
+func TestSettingsLetterHeroRoundTrip(t *testing.T) {
+	newTestDB(t)
+
+	desktopMedia, err := InsertMedia(DB, "image/jpeg", []byte("letter-desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mobileMedia, err := InsertMedia(DB, "image/jpeg", []byte("letter-mobile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LetterHeroMode != models.DefaultLetterHeroMode || got.LetterHeroDesktopMediaID != 0 || got.LetterHeroMobileMediaID != 0 {
+		t.Errorf("seeded letter hero %q/%d/%d, want defaults %q/0/0",
+			got.LetterHeroMode, got.LetterHeroDesktopMediaID, got.LetterHeroMobileMediaID,
+			models.DefaultLetterHeroMode)
+	}
+
+	want := models.Settings{
+		GroomName: "Davide", BrideName: "Agnese",
+		LetterHeroMode: models.LetterHeroModeLanding,
+	}
+	if err := UpdateSettings(DB, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LetterHeroMode != models.LetterHeroModeLanding || got.LetterHeroDesktopMediaID != 0 || got.LetterHeroMobileMediaID != 0 {
+		t.Errorf("landing letter hero round-tripped as %q/%d/%d, want landing/0/0",
+			got.LetterHeroMode, got.LetterHeroDesktopMediaID, got.LetterHeroMobileMediaID)
+	}
+
+	want.LetterHeroMode = models.LetterHeroModeCustom
+	want.LetterHeroDesktopMediaID = desktopMedia
+	want.LetterHeroMobileMediaID = mobileMedia
+	if err := UpdateSettings(DB, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LetterHeroMode != models.LetterHeroModeCustom || got.LetterHeroDesktopMediaID != desktopMedia || got.LetterHeroMobileMediaID != mobileMedia {
+		t.Errorf("custom letter hero round-tripped as %q/%d/%d, want custom/%d/%d",
+			got.LetterHeroMode, got.LetterHeroDesktopMediaID, got.LetterHeroMobileMediaID, desktopMedia, mobileMedia)
+	}
+
+	// an empty value stores as-is: the render path, not the database,
+	// falls back to the default for rows written before the columns existed.
+	if err := UpdateSettings(DB, models.Settings{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LetterHeroMode != "" || got.LetterHeroDesktopMediaID != 0 || got.LetterHeroMobileMediaID != 0 {
+		t.Errorf("cleared letter hero read back as %q/%d/%d, want empty/0/0",
+			got.LetterHeroMode, got.LetterHeroDesktopMediaID, got.LetterHeroMobileMediaID)
+	}
+}
+
 // defaults seeded on a fresh row, values round-trip, absent flora overrides
 // read back as NULL/0.
 func TestSettingsAppearanceRoundTrip(t *testing.T) {

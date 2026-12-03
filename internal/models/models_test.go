@@ -97,6 +97,24 @@ func TestHeroTextAnchorAndGiftsMode(t *testing.T) {
 			t.Errorf("IsGiftsMode(%q) = %v, want %v", tc.in, got, tc.want)
 		}
 	}
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"none", true},
+		{"landing", true},
+		{"custom", true},
+		{"", false},
+		{"None", false},
+		{"homepage", false},
+	} {
+		if got := IsLetterHeroMode(tc.in); got != tc.want {
+			t.Errorf("IsLetterHeroMode(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	if DefaultLetterHeroMode != LetterHeroModeNone {
+		t.Errorf("DefaultLetterHeroMode = %q, want none", DefaultLetterHeroMode)
+	}
 	if DefaultHeroTextAnchor != HeroTextAnchorBottom {
 		t.Errorf("DefaultHeroTextAnchor = %q, want bottom", DefaultHeroTextAnchor)
 	}
