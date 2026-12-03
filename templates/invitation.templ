@@ -215,7 +215,7 @@ templ InvitationRSVPCard(inv models.Invitation, settings models.Settings, polls 
 	</article>
 }
 
-templ Invitation(inv models.Invitation, settings models.Settings, polls []models.Poll, alreadyViewed bool, noRedirect bool, t i18n.T, lang string, ogMeta OGMeta, title string, nonce string) {
+templ Invitation(inv models.Invitation, settings models.Settings, polls []models.Poll, alreadyViewed bool, noRedirect bool, t i18n.T, lang string, ogMeta OGMeta, title string, nonce string, letterHero models.HeroBackground) {
 	@Layout(title, lang, t, ogMeta, false, invitationImagePreloads(settings, alreadyViewed), "", nonce) {
 		<div id="envelope-overlay" class={ templ.Classes(templ.KV("is-complete", alreadyViewed), templ.KV("letter-texture-off", settings.LetterTextureOff), templ.KV("letter-dimming-off", settings.LetterDimmingOff)) } style={ appearanceVars(settings) }>
 			<div id="envelope-open-button" role="button" tabindex="0" aria-label={ t("invitation.title") }></div>
@@ -224,6 +224,14 @@ templ Invitation(inv models.Invitation, settings models.Settings, polls []models
 				<div class="envelope-back"></div>
 				<div id="invitation-content" class={ templ.KV("invitation-content-staged", !alreadyViewed) }>
 				<div class="invitation-page">
+					if letterHero.DesktopMediaID > 0 || letterHero.MobileMediaID > 0 {
+						<picture class="letter-hero-image">
+							if letterHero.DesktopMediaID > 0 {
+								<source media="(min-width: 768px)" srcset={ publicImageURL(letterHero.DesktopMediaID) }/>
+							}
+							<img src={ heroFallbackImage(letterHero) } alt={ settings.GroomName + " & " + settings.BrideName } loading="eager" decoding="async"/>
+						</picture>
+					}
 					<header class="hero">
 						if !settings.HeroKickerHidden {
 							<p><small>{ t("home.getting_married") }</small></p>

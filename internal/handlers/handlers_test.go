@@ -321,6 +321,58 @@ func TestViewInvitation(t *testing.T) {
 	if status != 200 {
 		t.Errorf("italian invitation view: status %d", status)
 	}
+
+	// letter hero: none renders no image, landing picks from the pool,
+	// custom renders the stored pair, and a stored id whose bytes are
+	// gone counts as missing
+	view := func() string {
+		_, _, body := get(t, app, "/"+code+"?no_redirect=1")
+		return body
+	}
+	configureSettings(t, func(s *models.Settings) { s.LetterHeroMode = models.LetterHeroModeNone })
+	if body := view(); strings.Contains(body, "letter-hero-image") {
+		t.Error("none letter hero renders the picture element")
+	}
+	configureSettings(t, func(s *models.Settings) { s.LetterHeroMode = models.LetterHeroModeLanding })
+	if body := view(); strings.Contains(body, "letter-hero-image") {
+		t.Error("landing letter hero with an empty pool renders the picture element")
+	}
+	desktopMedia, err := database.InsertMedia(database.DB, "image/jpeg", []byte("hero-desktop"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mobileMedia, err := database.InsertMedia(database.DB, "image/jpeg", []byte("hero-mobile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ReplaceHeroBackgrounds(database.DB, []models.HeroBackground{{DesktopMediaID: desktopMedia, MobileMediaID: mobileMedia}}); err != nil {
+		t.Fatal(err)
+	}
+	if body := view(); !strings.Contains(body, "/media/"+strconv.Itoa(desktopMedia)) || !strings.Contains(body, "/media/"+strconv.Itoa(mobileMedia)) {
+		t.Errorf("landing letter hero misses the picked pair: %.400s", body)
+	}
+	configureSettings(t, func(s *models.Settings) {
+		s.LetterHeroMode = models.LetterHeroModeCustom
+		s.LetterHeroDesktopMediaID = desktopMedia
+		s.LetterHeroMobileMediaID = mobileMedia
+	})
+	if body := view(); !strings.Contains(body, "/media/"+strconv.Itoa(desktopMedia)) || !strings.Contains(body, "/media/"+strconv.Itoa(mobileMedia)) {
+		t.Errorf("custom letter hero misses the stored pair: %.400s", body)
+	}
+	// a one-sided custom pair falls back to the live side, and a custom
+	// pair with no uploads at all renders no image (the dead-media
+	// fallback itself lives in pickHeroBackground, unit-tested below)
+	configureSettings(t, func(s *models.Settings) {
+		s.LetterHeroMode = models.LetterHeroModeCustom
+		s.LetterHeroMobileMediaID = mobileMedia
+	})
+	if body := view(); strings.Contains(body, "/media/"+strconv.Itoa(desktopMedia)) || !strings.Contains(body, "/media/"+strconv.Itoa(mobileMedia)) {
+		t.Errorf("mobile-only custom letter hero misses the mobile side: %.400s", body)
+	}
+	configureSettings(t, func(s *models.Settings) { s.LetterHeroMode = models.LetterHeroModeCustom })
+	if body := view(); strings.Contains(body, "letter-hero-image") {
+		t.Error("custom letter hero with no uploads renders the picture element")
+	}
 }
 
 func TestInvitationViewErrors(t *testing.T) {

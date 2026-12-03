@@ -413,13 +413,13 @@ func TestRenderInvitation(t *testing.T) {
 
 	// partially answered, not viewed: the RSVP form renders with every
 	// confirmation combination across the three guests
-	out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", ""))
+	out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", "", models.HeroBackground{}))
 	if !strings.Contains(out, "Ada") {
 		t.Errorf("invitation missing guest: %.300s", out)
 	}
 
 	// already viewed: the envelope renders complete
-	out = render(t, Invitation(inv, settings, polls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	out = render(t, Invitation(inv, settings, polls, true, true, i18n.NewT("it"), "it", ogMeta, "Titolo", "", models.HeroBackground{}))
 	if !strings.Contains(out, "is-complete") {
 		t.Errorf("viewed invitation missing complete class: %.300s", out)
 	}
@@ -428,13 +428,13 @@ func TestRenderInvitation(t *testing.T) {
 	answered := models.Invitation{Guests: []models.Guest{
 		{FirstName: "Ada", ConfirmedCeremony: boolPtr(true), ConfirmedReception: boolPtr(true)},
 	}}
-	out = render(t, Invitation(answered, settings, nil, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	out = render(t, Invitation(answered, settings, nil, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 	if !strings.Contains(out, "Ada") {
 		t.Errorf("answered invitation failed: %.200s", out)
 	}
 
 	// no guests at all counts as answered too
-	out = render(t, Invitation(models.Invitation{}, settings, nil, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	out = render(t, Invitation(models.Invitation{}, settings, nil, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 	if out == "" {
 		t.Error("guestless invitation rendered empty output")
 	}
@@ -443,7 +443,7 @@ func TestRenderInvitation(t *testing.T) {
 	passed := fullSettings()
 	passed.CeremonyDatetime = "2020-01-01T10:00"
 	passed.StampMediaID = 0
-	out = render(t, Invitation(inv, passed, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	out = render(t, Invitation(inv, passed, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 	if !strings.Contains(out, "This event has already taken place") {
 		t.Errorf("passed-event invitation missing the locked notice: %.200s", out)
 	}
@@ -452,16 +452,117 @@ func TestRenderInvitation(t *testing.T) {
 	noMedia := fullSettings()
 	noMedia.CeremonyMediaID = 0
 	noMedia.ReceptionMediaID = 0
-	out = render(t, Invitation(inv, noMedia, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	out = render(t, Invitation(inv, noMedia, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 	if !strings.Contains(out, "Via Roma 1") || !strings.Contains(out, "Strada Verde 2") {
 		t.Errorf("no-media invitation missing venue addresses: %.300s", out)
 	}
 
 	// minimal settings: no venues, no stamp, invalid colours fall back
 	minimal := models.Settings{GroomName: "A", BrideName: "B", EnvelopeColor: "red", PageBgColor: ""}
-	out = render(t, Invitation(inv, minimal, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", ""))
+	out = render(t, Invitation(inv, minimal, polls, false, false, i18n.NewT("en"), "en", OGMeta{}, "T", "", models.HeroBackground{}))
 	if !strings.Contains(out, models.DefaultEnvelopeColor) {
 		t.Errorf("invalid envelope colour did not fall back: %.300s", out)
+	}
+}
+
+// The letter hero image renders above the hero text in every mode: a
+// picked pair shows the desktop source at the 768 px breakpoint with the
+// mobile side as the fallback image, a one-sided pair falls back to the
+// live side, and an empty pair renders no image at all.
+func TestRenderInvitationLetterHero(t *testing.T) {
+	inv, polls := invitationFixtures()
+	settings := fullSettings()
+	ogMeta := OGMeta{Title: "Invitation", ImageType: "image/png", ImageWidth: "1200", ImageHeight: "630"}
+
+	renderHero := func(hero models.HeroBackground) string {
+		return render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("en"), "en", ogMeta, "Title", "", hero))
+	}
+
+	// no pair: exactly as today, no picture and no hero image URL
+	out := renderHero(models.HeroBackground{})
+	if strings.Contains(out, "letter-hero-image") {
+		t.Error("empty letter hero renders the picture element")
+	}
+
+	// both sides: desktop source at the breakpoint, mobile fallback image
+	out = renderHero(models.HeroBackground{DesktopMediaID: 41, MobileMediaID: 42})
+	if !strings.Contains(out, `<picture class="letter-hero-image">`) {
+		t.Error("letter hero pair renders no picture element")
+	}
+	if !strings.Contains(out, `<source media="(min-width: 768px)" srcset="/media/41"`) {
+		t.Errorf("letter hero pair misses the desktop source: %.400s", out)
+	}
+	if !strings.Contains(out, `<img src="/media/42"`) {
+		t.Errorf("letter hero pair misses the mobile fallback image: %.400s", out)
+	}
+	if !strings.Contains(out, `loading="eager"`) {
+		t.Error("letter hero image is not eager")
+	}
+	if strings.Index(out, "letter-hero-image") > strings.Index(out, `<header class="hero">`) {
+		t.Error("letter hero image does not render above the hero header")
+	}
+
+	// desktop only: the fallback image is the desktop side
+	out = renderHero(models.HeroBackground{DesktopMediaID: 41})
+	if !strings.Contains(out, `<source media="(min-width: 768px)" srcset="/media/41"`) || !strings.Contains(out, `<img src="/media/41"`) {
+		t.Errorf("desktop-only letter hero misses the desktop fallback: %.400s", out)
+	}
+
+	// mobile only: no desktop source, the fallback image is the mobile side
+	out = renderHero(models.HeroBackground{MobileMediaID: 42})
+	if strings.Contains(out, "<source") {
+		t.Error("mobile-only letter hero renders a desktop source")
+	}
+	if !strings.Contains(out, `<img src="/media/42"`) {
+		t.Errorf("mobile-only letter hero misses the mobile fallback: %.400s", out)
+	}
+}
+
+// Coverage for the template helpers the letter hero work leans on: the
+// legacy custom-section anchor, the fully-claimed percent, the empty
+// hero preloads, the multi-guest label, and the cancelled-context
+// render of the dashboard fragments. These branches carry the
+// templates package back over the 90% gate, which the new template
+// code pushed it under with its generated error branches.
+func TestTemplateHelperCoverage(t *testing.T) {
+	if got := customSectionAnchor(homeSectionPlan{}, models.CustomSection{ID: 7}); got != "#custom-7" {
+		t.Errorf("legacy custom section anchor = %q, want #custom-7", got)
+	}
+	if got := claimedPercent(models.RegistryItem{ID: 1, Price: 100}, map[int]int{1: 100}); got != 100 {
+		t.Errorf("fully claimed percent = %d, want 100", got)
+	}
+	if got := homepageHeroPreloads(models.HeroBackground{}); got != nil {
+		t.Errorf("empty hero preloads = %v, want nil", got)
+	}
+	if got := guestLabelValue(GuestView{Selected: []string{"1", "2"}, Names: map[string]string{"1": "Ada", "2": "Bob"}}); got != "Ada & Bob" {
+		t.Errorf("two-guest label = %q, want Ada & Bob", got)
+	}
+	if got := guestLabelValue(GuestView{Selected: []string{"1", "2", "3"}, Names: map[string]string{"1": "Ada", "2": "Bob", "3": "Cid"}}); got != "Ada + 2" {
+		t.Errorf("three-guest label = %q, want Ada + 2", got)
+	}
+
+	// a cancelled context aborts the fragment renders
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	translator := i18n.NewT("en")
+	for _, tc := range []struct {
+		name      string
+		component templ.Component
+	}{
+		{"invitations", InvitationsResults(nil, 0, 1, 1, "", "csrf", translator, "en")},
+		{"registry", RegistryResults(nil, nil, 1, 1, "csrf", translator, "en")},
+		{"gifts summary", GiftsSummary(0, 0, translator)},
+		{"gifts", GiftsResults(nil, 1, 1, nil, nil, "csrf", translator, "en")},
+		{"soundtrack", SoundtrackResults(nil, 1, 1, nil, "csrf", translator, "en")},
+		{"counters", CountersResults(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, translator)},
+		{"polls", PollsResults(nil, "csrf", translator, "en")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := tc.component.Render(ctx, &buf); err == nil {
+				t.Error("cancelled-context render returned no error")
+			}
+		})
 	}
 }
 
@@ -471,7 +572,7 @@ func TestRenderInvitationTextToggles(t *testing.T) {
 	ogMeta := OGMeta{Title: "Invitation", ImageType: "image/png", ImageWidth: "1200", ImageHeight: "630"}
 
 	// defaults: the letter hero shows every text and keeps its effects
-	out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	out := render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", "", models.HeroBackground{}))
 	for _, want := range []string{
 		"Annunciamo il nostro matrimonio", "Davide", "Agnese",
 		"17 luglio 2027", "15:30",
@@ -493,7 +594,7 @@ func TestRenderInvitationTextToggles(t *testing.T) {
 	settings.HeroKickerSize = 150
 	settings.LetterTextureOff = true
 	settings.LetterDimmingOff = true
-	out = render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", ""))
+	out = render(t, Invitation(inv, settings, polls, false, false, i18n.NewT("it"), "it", ogMeta, "Titolo", "", models.HeroBackground{}))
 	for _, absent := range []string{
 		"Annunciamo il nostro matrimonio", "17 luglio 2027",
 		"hero-datetime", "hero-datetime-time",

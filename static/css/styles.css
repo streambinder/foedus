@@ -1008,6 +1008,17 @@ body:has(.hero) {
   aspect-ratio: 16 / 8.8;
 }
 
+.invitation-page .letter-hero-image {
+  display: block;
+  width: 100%;
+}
+
+.invitation-page .letter-hero-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .invitation-page .venue-ceremony:has(+ .venue-reception) .venue-image-wrapper {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;

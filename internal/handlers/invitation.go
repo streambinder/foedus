@@ -72,6 +72,11 @@ func ViewInvitation(c *fiber.Ctx) error {
 		strings.Join(ogDescParts, " · "),
 		settings,
 	)
+	letterHero := resolveLetterHero(settings)
+	if letterHero.err != nil {
+		logger.Error("invitation view failed to load hero backgrounds", "invitation_code", observability.Redact(code), "error", letterHero.err.Error())
+		return c.Status(500).SendString("failed to load hero backgrounds")
+	}
 	logger.Info(
 		"invitation rendered",
 		"invitation_code", observability.Redact(code),
@@ -79,7 +84,38 @@ func ViewInvitation(c *fiber.Ctx) error {
 		"poll_count", len(polls),
 		"viewed", inv.ViewedAt != nil,
 	)
-	return Render(c, templates.Invitation(inv, settings, polls, inv.ViewedAt != nil, noRedirect, t, lang, ogMeta, title, getCSPNonce(c)))
+	return Render(c, templates.Invitation(inv, settings, polls, inv.ViewedAt != nil, noRedirect, t, lang, ogMeta, title, getCSPNonce(c), letterHero.pair))
+}
+
+// letterHeroResolution is the pair ViewInvitation renders above the hero
+// text, plus a pool load error when the landing mode could not load it.
+type letterHeroResolution struct {
+	pair models.HeroBackground
+	err  error
+}
+
+// resolveLetterHero maps the letter hero mode to the pair the letter
+// renders: none (and an empty value from a row written before the columns
+// existed) renders no image; landing picks one pair from the homepage
+// hero pool with the same per-load random pick as the homepage; custom
+// renders the stored pair. A stored media id whose bytes no longer exist
+// counts as missing by the same pickHeroBackground rule.
+func resolveLetterHero(settings models.Settings) letterHeroResolution {
+	switch settings.LetterHeroMode {
+	case models.LetterHeroModeLanding:
+		backgrounds, err := database.GetHeroBackgrounds()
+		if err != nil {
+			return letterHeroResolution{err: err}
+		}
+		return letterHeroResolution{pair: pickHeroBackground(backgrounds)}
+	case models.LetterHeroModeCustom:
+		return letterHeroResolution{pair: pickHeroBackground([]models.HeroBackground{{
+			DesktopMediaID: settings.LetterHeroDesktopMediaID,
+			MobileMediaID:  settings.LetterHeroMobileMediaID,
+		}})}
+	default:
+		return letterHeroResolution{}
+	}
 }
 
 func MarkInvitationViewed(c *fiber.Ctx) error {
