@@ -673,3 +673,62 @@ func TestRenderHomeCustomSectionAboveRegistryWhenBuiltInsHidden(t *testing.T) {
 		t.Errorf("custom honeymoon renders below the registry: landing %d custom %d registry %d", landing, custom, registry)
 	}
 }
+
+func TestCustomSectionTitleTopAnchorAndContrast(t *testing.T) {
+	css := repoFile(t, "static/css/styles.css")
+	// prettier wraps long selectors, so the checks run on the
+	// whitespace-normalised stylesheet
+	flat := strings.Join(strings.Fields(css), " ")
+	// the title anchors to the top of the section, like the places,
+	// honeymoon and soundtrack sections, instead of centring over the
+	// background image
+	start := strings.Index(flat, ".vp-section.vp-custom-section {")
+	if start < 0 {
+		t.Error("custom sections do not anchor to the top of the section")
+	} else {
+		rule := flat[start:]
+		end := strings.Index(rule, "}")
+		if end < 0 || !strings.Contains(rule[:end], "justify-content: flex-start") {
+			t.Error("custom sections do not anchor to the top of the section")
+		}
+	}
+	// the cream title, subtitle and body apply only while the dimming
+	// wash is on: with dimming off the wash is gone, so the dark
+	// default text is what reads on the raw image
+	for _, want := range []string{
+		".vp-custom-section-with-background:not(.vp-section-no-dimming) .section-title",
+		".vp-custom-section-with-background:not(.vp-section-no-dimming) .section-subtitle",
+		".vp-custom-section-with-background:not(.vp-section-no-dimming) .custom-section-body",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("styles.css misses the dimming-gated cream rule %q", want)
+		}
+	}
+	if strings.Contains(flat, ".vp-custom-section-with-background .section-title,") {
+		t.Error("styles.css still colours the custom title cream with dimming off")
+	}
+}
+
+func TestRenderHomeCustomSectionDimmingTitleContrast(t *testing.T) {
+	// the dimming-off section carries vp-section-no-dimming, which is
+	// what the stylesheet keys the cream title on; the dimming-on
+	// section keeps the background class without it
+	settings := fullSettings()
+	settings.SpotifyPlaylist = ""
+	content := HomeContent{
+		CustomSections: []models.CustomSection{
+			{ID: 7, Position: 2, HeaderEn: "Extra", HeaderIt: "Extra", BodyEn: "More", BodyIt: "Altro", DesktopMediaID: 51, DimmingOff: true},
+			{ID: 8, Position: 3, HeaderEn: "Bright", HeaderIt: "Luminosa", BodyEn: "Light", BodyIt: "Chiaro", DesktopMediaID: 52},
+		},
+	}
+	out := render(t, Home(settings, content, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	if !strings.Contains(out, `id="extra" class="vp-section vp-custom-section vp-custom-section-with-background vp-section-no-dimming"`) {
+		t.Error("dimming-off custom section misses the no-dimming class")
+	}
+	if !strings.Contains(out, `id="bright" class="vp-section vp-custom-section vp-custom-section-with-background"`) {
+		t.Error("dimming-on custom section misses the background class")
+	}
+	if got := strings.Count(out, "vp-section-no-dimming"); got != 1 {
+		t.Errorf("no-dimming class appears %d times, want once for the dimming-off section", got)
+	}
+}
