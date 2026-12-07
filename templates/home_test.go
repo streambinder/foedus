@@ -649,3 +649,27 @@ func TestRenderHomeCustomHoneymoon(t *testing.T) {
 		t.Error("custom and built-in honeymoon do not both render")
 	}
 }
+
+func TestRenderHomeCustomSectionAboveRegistryWhenBuiltInsHidden(t *testing.T) {
+	// the reported site state: no playlist, no places, no honeymoon
+	// places, bank details set; the custom honeymoon section sits
+	// between the grey soundtrack and places rows in the dashboard,
+	// so on the homepage it renders above the registry, not below it.
+	settings := fullSettings()
+	settings.SpotifyPlaylist = ""
+	content := HomeContent{
+		CustomSections: []models.CustomSection{
+			{ID: 69, Position: 4, HeaderEn: "Honeymoon", HeaderIt: "Viaggio di nozze", BodyEn: "The trip", BodyIt: "Il viaggio"},
+		},
+	}
+	out := render(t, Home(settings, content, nil, nil, true, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	landing := strings.Index(out, `id="landing"`)
+	custom := strings.Index(out, `id="custom-honeymoon"`)
+	registry := strings.Index(out, `id="registry"`)
+	if landing < 0 || custom < 0 || registry < 0 {
+		t.Fatalf("missing sections: landing %d custom %d registry %d", landing, custom, registry)
+	}
+	if !(landing < custom && custom < registry) {
+		t.Errorf("custom honeymoon renders below the registry: landing %d custom %d registry %d", landing, custom, registry)
+	}
+}
