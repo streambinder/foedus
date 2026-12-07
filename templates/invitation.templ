@@ -216,7 +216,7 @@ templ InvitationRSVPCard(inv models.Invitation, settings models.Settings, polls 
 }
 
 templ Invitation(inv models.Invitation, settings models.Settings, polls []models.Poll, alreadyViewed bool, noRedirect bool, t i18n.T, lang string, ogMeta OGMeta, title string, nonce string, letterHero models.HeroBackground) {
-	@Layout(title, lang, t, ogMeta, false, invitationImagePreloads(settings, alreadyViewed), "", nonce) {
+	@Layout(title, lang, t, ogMeta, false, invitationImagePreloads(settings, alreadyViewed), "", nonce, settings.DefaultFont, settings.HeadingFont) {
 		<div id="envelope-overlay" class={ templ.Classes(templ.KV("is-complete", alreadyViewed), templ.KV("letter-texture-off", settings.LetterTextureOff), templ.KV("letter-dimming-off", settings.LetterDimmingOff)) } style={ appearanceVars(settings) }>
 			<div id="envelope-open-button" role="button" tabindex="0" aria-label={ t("invitation.title") }></div>
 			<div class="envelope">

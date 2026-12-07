@@ -1010,6 +1010,8 @@ func SaveSettings(c *fiber.Ctx) error {
 			{"hero_text_anchor", models.DefaultHeroTextAnchor, models.IsHeroTextAnchor, &updated.HeroTextAnchor},
 			{"gifts_mode", models.DefaultGiftsMode, models.IsGiftsMode, &updated.GiftsMode},
 			{"letter_hero_mode", models.DefaultLetterHeroMode, models.IsLetterHeroMode, &updated.LetterHeroMode},
+			{"default_font", models.DefaultDefaultFont, models.IsDefaultFont, &updated.DefaultFont},
+			{"heading_font", models.DefaultDefaultHeadingFont, models.IsHeadingFont, &updated.HeadingFont},
 		} {
 			raw := strings.TrimSpace(c.FormValue(enumField.field))
 			switch {

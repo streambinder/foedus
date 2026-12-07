@@ -1144,3 +1144,97 @@ func TestDashboardStaticAssets(t *testing.T) {
 		t.Error("FoedusRebindDashboard does not call initMovableDrag")
 	}
 }
+
+// The "Pagina Invito" accordion shows the default font dropdown after
+// the letter hero mode and before the translation rows, with the six
+// options and Inter selected for a fresh row; a saved font stays selected.
+func TestRenderDefaultFontDashboard(t *testing.T) {
+	settings, content, _, _ := dashboardFixtures()
+	content.HomepageLabels = map[string]map[string]string{}
+
+	// fresh row: both dropdowns, their previews and the share-preview image
+	// sit in the appearance article under its title — they are site-wide
+	// settings, not page settings
+	out := renderSettings(t, settings, content, "en")
+	appearanceIdx := strings.Index(out, `<article id="dashboard-appearance"`)
+	titleIdx := strings.Index(out, `>Appearance</h2>`)
+	pageLabelsIdx := strings.Index(out, `id="page-labels"`)
+	if appearanceIdx < 0 || titleIdx < 0 || pageLabelsIdx < 0 || !(appearanceIdx < titleIdx && titleIdx < pageLabelsIdx) {
+		t.Fatalf("appearance article %d title %d page labels %d are not in order", appearanceIdx, titleIdx, pageLabelsIdx)
+	}
+	if strings.Contains(out[:appearanceIdx], `name="default_font"`) {
+		t.Error("default font dropdown renders before the appearance article")
+	}
+	appearance := out[appearanceIdx:pageLabelsIdx]
+	for _, want := range []string{
+		`id="default-font"`,
+		`name="heading_font"`,
+		`id="heading-font"`,
+		`id="default-font-preview"`,
+		`id="heading-font-preview"`,
+		`id="share-preview-file"`,
+		`>Inter</span>`,
+		`>Playfair Display</span>`,
+		`<option value="inter" data-stack="Inter, sans-serif" selected>Inter (default)</option>`,
+		`>Source Sans 3</option>`,
+		`>Montserrat</option>`,
+		`>Jost</option>`,
+		`>Work Sans</option>`,
+		`>Cormorant Garamond</option>`,
+		`>Playfair Display (default)</option>`,
+		`>Lora</option>`,
+		`>EB Garamond</option>`,
+		`>Libre Baskerville</option>`,
+		`Body text font for the whole site: home, ceremony and invitation pages. Titles stay in the heading font.`,
+		`Heading font for the whole site: titles and the letter pages. Body text stays in the body font.`,
+	} {
+		if !strings.Contains(appearance, want) {
+			t.Errorf("appearance article misses %q", want)
+		}
+	}
+	if got := strings.Count(appearance, "data-stack="); got != 11 {
+		t.Errorf("appearance article has %d font option stacks, want 11", got)
+	}
+
+	// saved fonts stay selected
+	settings.DefaultFont = models.DefaultFontMontserrat
+	settings.HeadingFont = models.HeadingFontLora
+	out = renderSettings(t, settings, content, "en")
+	for _, want := range []string{
+		`<option value="montserrat" data-stack="Montserrat, sans-serif" selected>`,
+		`<option value="lora" data-stack="Lora, serif" selected>`,
+		`>Montserrat</span>`,
+		`>Lora</span>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("saved fonts render misses %q", want)
+		}
+	}
+	// every option renders selected once, and the share preview renders
+	// with a media id set: the generated selected? and preview branches
+	for _, font := range models.DefaultFontValues() {
+		settings.DefaultFont = font
+		out = renderSettings(t, settings, content, "en")
+		body := out[strings.Index(out, `name="default_font"`):]
+		tag := body[strings.Index(body, `<option value="`+font+`"`):]
+		tag = tag[:strings.Index(tag, ">")]
+		if !strings.Contains(tag, " selected") {
+			t.Errorf("body font %q renders without the selected option", font)
+		}
+	}
+	for _, font := range models.HeadingFontValues() {
+		settings.HeadingFont = font
+		out = renderSettings(t, settings, content, "en")
+		heading := out[strings.Index(out, `name="heading_font"`):]
+		tag := heading[strings.Index(heading, `<option value="`+font+`"`):]
+		tag = tag[:strings.Index(tag, ">")]
+		if !strings.Contains(tag, " selected") {
+			t.Errorf("heading font %q renders without the selected option", font)
+		}
+	}
+	settings.SharePreviewMediaID = 1
+	out = renderSettings(t, settings, content, "en")
+	if !strings.Contains(out, `id="share-preview-preview" src=`) {
+		t.Error("share preview with a media id renders without the preview image")
+	}
+}

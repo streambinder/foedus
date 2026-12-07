@@ -692,6 +692,20 @@ func TestCustomSectionTitleTopAnchorAndContrast(t *testing.T) {
 			t.Error("custom sections do not anchor to the top of the section")
 		}
 	}
+	// the heading carries its own top padding, so the title clears the
+	// up arrow: the section padding alone leaves it inside the arrow's
+	// band. The padding grows with the viewport, like the places copy
+	// block does.
+	start = strings.Index(flat, ".vp-custom-section .section-heading {")
+	if start < 0 {
+		t.Error("custom section heading has no top padding against the up arrow")
+	} else {
+		rule := flat[start:]
+		end := strings.Index(rule, "}")
+		if end < 0 || !strings.Contains(rule[:end], "padding-top:") || !strings.Contains(rule[:end], "clamp(") {
+			t.Error("custom section heading has no top padding against the up arrow")
+		}
+	}
 	// the cream title, subtitle and body apply only while the dimming
 	// wash is on: with dimming off the wash is gone, so the dark
 	// default text is what reads on the raw image
@@ -730,5 +744,57 @@ func TestRenderHomeCustomSectionDimmingTitleContrast(t *testing.T) {
 	}
 	if got := strings.Count(out, "vp-section-no-dimming"); got != 1 {
 		t.Errorf("no-dimming class appears %d times, want once for the dimming-off section", got)
+	}
+}
+
+// A non-default font reaches the page: the fonts link loads the chosen
+// family and the html style carries the matching --font-default override;
+// the unused Courier Prime family is gone from the link.
+func TestRenderHomeDefaultFont(t *testing.T) {
+	settings := fullSettings()
+	settings.DefaultFont = "montserrat"
+	settings.HeadingFont = "lora"
+	out := render(t, Home(settings, HomeContent{}, nil, nil, false, false, false, "", false, i18n.NewT("en"), "en", OGMeta{}))
+	for _, want := range []string{
+		"family=Montserrat:wght@300;400;500;600",
+		"family=Lora:wght@400;700",
+		"--font-default:Montserrat, sans-serif;",
+		"--font-heading:Lora, serif;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("homepage misses %q", want)
+		}
+	}
+	if strings.Contains(out, "Courier+Prime") {
+		t.Error("homepage still loads the unused Courier Prime family")
+	}
+}
+
+// The stylesheet defines the --font-default fallback in :root and routes
+// every former Inter rule through var(--font-default).
+// The stylesheet defines the --font-default fallback in :root and routes
+// every former Inter rule through var(--font-default), and the
+// --font-heading fallback routing every former Playfair rule through
+// var(--font-heading).
+func TestStylesheetDefaultFontVariable(t *testing.T) {
+	css := repoFile(t, "static/css/styles.css")
+	flat := strings.Join(strings.Fields(css), " ")
+	if !strings.Contains(flat, "--font-default: Inter, sans-serif;") {
+		t.Error("styles.css misses the --font-default fallback in :root")
+	}
+	if strings.Contains(css, "font-family: Inter, sans-serif;") {
+		t.Error("styles.css still pins Inter directly instead of var(--font-default)")
+	}
+	if !strings.Contains(css, "font-family: var(--font-default);") {
+		t.Error("styles.css never uses var(--font-default)")
+	}
+	if !strings.Contains(flat, `--font-heading: "Playfair Display", serif;`) {
+		t.Error("styles.css misses the --font-heading fallback in :root")
+	}
+	if strings.Contains(css, `font-family: "Playfair Display", serif;`) {
+		t.Error("styles.css still pins Playfair Display directly instead of var(--font-heading)")
+	}
+	if !strings.Contains(css, "font-family: var(--font-heading);") {
+		t.Error("styles.css never uses var(--font-heading)")
 	}
 }

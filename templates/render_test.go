@@ -147,7 +147,7 @@ func TestRenderLayoutVariants(t *testing.T) {
 		{Href: "/media/1", Media: "(max-width: 767px)"},
 		{Href: "/media/2"},
 		{Href: ""},
-	}, "--x:1;", ""))
+	}, "--x:1;", "", "", ""))
 	for _, want := range []string{"carto-api-key", "og:image:width", "og:image:height", "media=\"(max-width: 767px)\""} {
 		if !strings.Contains(out, want) {
 			t.Errorf("full layout missing %q", want)
@@ -155,7 +155,7 @@ func TestRenderLayoutVariants(t *testing.T) {
 	}
 
 	// OG title without description or image dimensions
-	out = render(t, Layout("Title", "it", i18n.NewT("it"), OGMeta{Title: "Solo titolo"}, false, nil, "", ""))
+	out = render(t, Layout("Title", "it", i18n.NewT("it"), OGMeta{Title: "Solo titolo"}, false, nil, "", "", "", ""))
 	if strings.Contains(out, "og:image:width") {
 		t.Error("layout rendered image width for an empty OG meta field")
 	}
@@ -633,13 +633,13 @@ func TestRenderInvitationCardAndNonceLayout(t *testing.T) {
 
 	// a layout with a nonce carries the CSP mode attribute and the client;
 	// without one it carries neither
-	out = render(t, Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "testnonce"))
+	out = render(t, Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "testnonce", "", ""))
 	for _, want := range []string{`data-nonce="testnonce"`, "starfederation/datastar"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("nonce layout missing %q", want)
 		}
 	}
-	out = render(t, Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", ""))
+	out = render(t, Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "", "", ""))
 	if strings.Contains(out, "data-nonce") || strings.Contains(out, "starfederation/datastar") {
 		t.Errorf("plain layout carries Datastar markup: %.300s", out)
 	}

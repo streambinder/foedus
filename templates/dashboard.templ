@@ -1159,21 +1159,6 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 				<input type="text" name="bank_account_iban" value={ settings.BankAccountIBAN } placeholder={ t("placeholder.bank_account_iban") }/>
 				<input type="text" name="bank_account_holder" value={ settings.BankAccountHolder } placeholder={ t("placeholder.bank_account_holder") }/>
 			</div>
-			<!-- share preview image (og:image) -->
-			<label>Share Preview Image</label>
-			<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">Image shown when sharing the website link on WhatsApp and social media. Defaults to the built-in share preview graphic.</p>
-			<div class="venue-image-row">
-				<input type="file" id="share-preview-file" accept="image/*" class="venue-file-input"/>
-				<input type="hidden" name="share_preview_image" id="share-preview-image-data"/>
-				<input type="hidden" name="share_preview_media_id" id="share-preview-media-id" value={ mediaIDValue(settings.SharePreviewMediaID) }/>
-				if settings.SharePreviewMediaID > 0 {
-					<img class="venue-image-preview" id="share-preview-preview" src={ publicImageURL(settings.SharePreviewMediaID) } loading="lazy" decoding="async" alt="share preview"/>
-					<button type="button" id="share-preview-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
-				} else {
-					<img class="venue-image-preview" id="share-preview-preview" style="display:none" alt="share preview"/>
-					<button type="button" id="share-preview-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
-				}
-			</div>
 			<div class="accordion dashboard-accordion custom-sections-accordion">
 				<div class="accordion-item settings-section">
 					@settingsAccordionHeader("settings-custom-sections", t("dashboard.settings_custom_sections"), t("dashboard.custom_sections_description"), "")
@@ -1882,6 +1867,7 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 			</div>
 			</article>
 			<article id="dashboard-appearance" class="dashboard-group dashboard-appearance">
+				<h2>{ t("dashboard.appearance") }</h2>
 				<div class="dashboard-appearance-general">
 				<div class="appearance-color-field">
 					<label for="home-bg-color">{ t("label.home_bg_color") }</label>
@@ -1918,6 +1904,46 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 						<button type="button" id="flora-tr-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
 					}
 				</div>
+				<!-- share preview image (og:image) -->
+				<label>Share Preview Image</label>
+				<p class="muted" style="margin-top:-0.5rem;margin-bottom:0.75rem">Image shown when sharing the website link on WhatsApp and social media. Defaults to the built-in share preview graphic.</p>
+				<div class="venue-image-row">
+					<input type="file" id="share-preview-file" accept="image/*" class="venue-file-input"/>
+					<input type="hidden" name="share_preview_image" id="share-preview-image-data"/>
+					<input type="hidden" name="share_preview_media_id" id="share-preview-media-id" value={ mediaIDValue(settings.SharePreviewMediaID) }/>
+					if settings.SharePreviewMediaID > 0 {
+						<img class="venue-image-preview" id="share-preview-preview" src={ publicImageURL(settings.SharePreviewMediaID) } loading="lazy" decoding="async" alt="share preview"/>
+						<button type="button" id="share-preview-remove" class="outline secondary" style="margin-top:0.5rem">{ t("btn.remove") }</button>
+					} else {
+						<img class="venue-image-preview" id="share-preview-preview" style="display:none" alt="share preview"/>
+						<button type="button" id="share-preview-remove" class="outline secondary" style="margin-top:0.5rem;display:none">{ t("btn.remove") }</button>
+					}
+				</div>
+				<label for="default-font">{ t("label.default_font") }</label>
+				<div class="font-select-row">
+					<select name="default_font" id="default-font" class="font-select" data-preview-target="default-font-preview">
+						<option value="inter" data-stack={ models.DefaultFontStack("inter") } selected?={ settings.DefaultFont == "inter" || settings.DefaultFont == "" }>{ t("default_font.inter") }</option>
+						<option value="source-sans" data-stack={ models.DefaultFontStack("source-sans") } selected?={ settings.DefaultFont == "source-sans" }>{ t("default_font.source_sans") }</option>
+						<option value="montserrat" data-stack={ models.DefaultFontStack("montserrat") } selected?={ settings.DefaultFont == "montserrat" }>{ t("default_font.montserrat") }</option>
+						<option value="jost" data-stack={ models.DefaultFontStack("jost") } selected?={ settings.DefaultFont == "jost" }>{ t("default_font.jost") }</option>
+						<option value="work-sans" data-stack={ models.DefaultFontStack("work-sans") } selected?={ settings.DefaultFont == "work-sans" }>{ t("default_font.work_sans") }</option>
+						<option value="cormorant" data-stack={ models.DefaultFontStack("cormorant") } selected?={ settings.DefaultFont == "cormorant" }>{ t("default_font.cormorant") }</option>
+					</select>
+					<span class="font-preview" id="default-font-preview" style={ "font-family:" + models.DefaultFontStack(settings.DefaultFont) + ";" }>{ models.DefaultFontName(settings.DefaultFont) }</span>
+				</div>
+				<p class="muted">{ t("dashboard.default_font_description") }</p>
+				<label for="heading-font">{ t("label.heading_font") }</label>
+				<div class="font-select-row">
+					<select name="heading_font" id="heading-font" class="font-select" data-preview-target="heading-font-preview">
+						<option value="playfair" data-stack={ models.HeadingFontStack("playfair") } selected?={ settings.HeadingFont == "playfair" || settings.HeadingFont == "" }>{ t("heading_font.playfair") }</option>
+						<option value="cormorant" data-stack={ models.HeadingFontStack("cormorant") } selected?={ settings.HeadingFont == "cormorant" }>{ t("heading_font.cormorant") }</option>
+						<option value="lora" data-stack={ models.HeadingFontStack("lora") } selected?={ settings.HeadingFont == "lora" }>{ t("heading_font.lora") }</option>
+						<option value="eb-garamond" data-stack={ models.HeadingFontStack("eb-garamond") } selected?={ settings.HeadingFont == "eb-garamond" }>{ t("heading_font.eb_garamond") }</option>
+						<option value="libre-baskerville" data-stack={ models.HeadingFontStack("libre-baskerville") } selected?={ settings.HeadingFont == "libre-baskerville" }>{ t("heading_font.libre_baskerville") }</option>
+					</select>
+					<span class="font-preview" id="heading-font-preview" style={ "font-family:" + models.HeadingFontStack(settings.HeadingFont) + ";" }>{ models.HeadingFontName(settings.HeadingFont) }</span>
+				</div>
+				<p class="muted">{ t("dashboard.heading_font_description") }</p>
 				</div>
 				<div class="accordion dashboard-accordion" id="page-labels">
 					<div class="accordion-item settings-section">
