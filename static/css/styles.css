@@ -363,6 +363,14 @@ html:has(.vp-section) body {
   isolation: isolate;
 }
 
+/* a custom section anchors its heading to the top of the section, like
+   the places, honeymoon and soundtrack sections, instead of centring it
+   over the background image. The double class outranks the centred
+   .vp-section rule in the phone media query. */
+.vp-section.vp-custom-section {
+  justify-content: flex-start;
+}
+
 .custom-section-body {
   font-family: Inter, sans-serif;
   font-size: var(--fs-md);
@@ -380,9 +388,14 @@ html:has(.vp-section) body {
   margin: var(--sp-4) auto 0;
 }
 
-.vp-custom-section-with-background .section-title,
-.vp-custom-section-with-background .section-subtitle,
-.vp-custom-section-with-background .custom-section-body {
+/* the cream title, subtitle and body apply only while the dimming wash
+   is on: the wash is what darkens the photo enough for light text, so
+   with dimming off the dark default text is what reads on the raw image. */
+.vp-custom-section-with-background:not(.vp-section-no-dimming) .section-title,
+.vp-custom-section-with-background:not(.vp-section-no-dimming)
+  .section-subtitle,
+.vp-custom-section-with-background:not(.vp-section-no-dimming)
+  .custom-section-body {
   color: rgb(255 248 240 / 96%);
   text-shadow: 0 2px 10px rgb(10 14 16 / 28%);
 }
