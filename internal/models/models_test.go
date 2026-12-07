@@ -115,6 +115,127 @@ func TestHeroTextAnchorAndGiftsMode(t *testing.T) {
 	if DefaultLetterHeroMode != LetterHeroModeNone {
 		t.Errorf("DefaultLetterHeroMode = %q, want none", DefaultLetterHeroMode)
 	}
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"inter", true},
+		{"source-sans", true},
+		{"montserrat", true},
+		{"jost", true},
+		{"work-sans", true},
+		{"cormorant", true},
+		{"", false},
+		{"Inter", false},
+		{"roboto", false},
+	} {
+		if got := IsDefaultFont(tc.in); got != tc.want {
+			t.Errorf("IsDefaultFont(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	if DefaultDefaultFont != DefaultFontInter {
+		t.Errorf("DefaultDefaultFont = %q, want inter", DefaultDefaultFont)
+	}
+	for _, tc := range []struct {
+		in     string
+		stack  string
+		family string
+	}{
+		{"inter", "Inter, sans-serif", "Inter:wght@300;400;500;600"},
+		{"source-sans", `"Source Sans 3", sans-serif`, "Source+Sans+3:wght@300;400;500;600"},
+		{"montserrat", "Montserrat, sans-serif", "Montserrat:wght@300;400;500;600"},
+		{"jost", "Jost, sans-serif", "Jost:wght@300;400;500;600"},
+		{"work-sans", `"Work Sans", sans-serif`, "Work+Sans:wght@300;400;500;600"},
+		{"cormorant", `"Cormorant Garamond", serif`, "Cormorant+Garamond:wght@300;400;500;600"},
+		{"", "Inter, sans-serif", "Inter:wght@300;400;500;600"},
+		{"roboto", "Inter, sans-serif", "Inter:wght@300;400;500;600"},
+	} {
+		if got := DefaultFontStack(tc.in); got != tc.stack {
+			t.Errorf("DefaultFontStack(%q) = %q, want %q", tc.in, got, tc.stack)
+		}
+		if got := DefaultFontGoogleFamily(tc.in); got != tc.family {
+			t.Errorf("DefaultFontGoogleFamily(%q) = %q, want %q", tc.in, got, tc.family)
+		}
+	}
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"playfair", true},
+		{"cormorant", true},
+		{"lora", true},
+		{"eb-garamond", true},
+		{"libre-baskerville", true},
+		{"", false},
+		{"Playfair", false},
+		{"roboto", false},
+	} {
+		if got := IsHeadingFont(tc.in); got != tc.want {
+			t.Errorf("IsHeadingFont(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	if DefaultDefaultHeadingFont != HeadingFontPlayfair {
+		t.Errorf("DefaultDefaultHeadingFont = %q, want playfair", DefaultDefaultHeadingFont)
+	}
+	for _, tc := range []struct {
+		in     string
+		stack  string
+		family string
+	}{
+		{"playfair", `"Playfair Display", serif`, "Playfair+Display:wght@400;700"},
+		{"cormorant", `"Cormorant Garamond", serif`, "Cormorant+Garamond:wght@400;700"},
+		{"lora", "Lora, serif", "Lora:wght@400;700"},
+		{"eb-garamond", `"EB Garamond", serif`, "EB+Garamond:wght@400;700"},
+		{"libre-baskerville", `"Libre Baskerville", serif`, "Libre+Baskerville:wght@400;700"},
+		{"", `"Playfair Display", serif`, "Playfair+Display:wght@400;700"},
+		{"roboto", `"Playfair Display", serif`, "Playfair+Display:wght@400;700"},
+	} {
+		if got := HeadingFontStack(tc.in); got != tc.stack {
+			t.Errorf("HeadingFontStack(%q) = %q, want %q", tc.in, got, tc.stack)
+		}
+		if got := HeadingFontGoogleFamily(tc.in); got != tc.family {
+			t.Errorf("HeadingFontGoogleFamily(%q) = %q, want %q", tc.in, got, tc.family)
+		}
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"inter", "Inter"},
+		{"source-sans", "Source Sans 3"},
+		{"montserrat", "Montserrat"},
+		{"jost", "Jost"},
+		{"work-sans", "Work Sans"},
+		{"cormorant", "Cormorant Garamond"},
+		{"", "Inter"},
+		{"roboto", "Inter"},
+	} {
+		if got := DefaultFontName(tc.in); got != tc.want {
+			t.Errorf("DefaultFontName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"playfair", "Playfair Display"},
+		{"cormorant", "Cormorant Garamond"},
+		{"lora", "Lora"},
+		{"eb-garamond", "EB Garamond"},
+		{"libre-baskerville", "Libre Baskerville"},
+		{"", "Playfair Display"},
+		{"roboto", "Playfair Display"},
+	} {
+		if got := HeadingFontName(tc.in); got != tc.want {
+			t.Errorf("HeadingFontName(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	if got := DefaultFontValues(); len(got) != 6 || got[0] != DefaultFontInter {
+		t.Errorf("DefaultFontValues() = %v, want 6 values starting with inter", got)
+	}
+	if got := HeadingFontValues(); len(got) != 5 || got[0] != HeadingFontPlayfair {
+		t.Errorf("HeadingFontValues() = %v, want 5 values starting with playfair", got)
+	}
 	if DefaultHeroTextAnchor != HeroTextAnchorBottom {
 		t.Errorf("DefaultHeroTextAnchor = %q, want bottom", DefaultHeroTextAnchor)
 	}

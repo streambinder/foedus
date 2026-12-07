@@ -428,6 +428,58 @@ func TestSettingsLetterHeroRoundTrip(t *testing.T) {
 	}
 }
 
+// The default font round-trips through UpdateSettings and GetSettings;
+// a seeded row carries the inter default, and an empty value stores
+// as-is: the render path, not the database, falls back to the default
+// for rows written before the column existed.
+func TestSettingsDefaultFontRoundTrip(t *testing.T) {
+	newTestDB(t)
+
+	got, err := GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DefaultFont != models.DefaultDefaultFont {
+		t.Errorf("seeded default font %q, want %q", got.DefaultFont, models.DefaultDefaultFont)
+		if got.HeadingFont != models.DefaultDefaultHeadingFont {
+			t.Errorf("seeded heading font %q, want %q", got.HeadingFont, models.DefaultDefaultHeadingFont)
+		}
+	}
+
+	want := models.Settings{
+		GroomName: "Davide", BrideName: "Agnese",
+		DefaultFont: models.DefaultFontMontserrat,
+		HeadingFont: models.HeadingFontLora,
+	}
+	if err := UpdateSettings(DB, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DefaultFont != models.DefaultFontMontserrat {
+		t.Errorf("montserrat default font round-tripped as %q, want montserrat", got.DefaultFont)
+		if got.HeadingFont != models.HeadingFontLora {
+			t.Errorf("lora heading font round-tripped as %q, want lora", got.HeadingFont)
+		}
+	}
+
+	if err := UpdateSettings(DB, models.Settings{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DefaultFont != "" {
+		t.Errorf("cleared default font read back as %q, want empty", got.DefaultFont)
+		if got.HeadingFont != "" {
+			t.Errorf("cleared heading font read back as %q, want empty", got.HeadingFont)
+		}
+	}
+}
+
 // defaults seeded on a fresh row, values round-trip, absent flora overrides
 // read back as NULL/0.
 func TestSettingsAppearanceRoundTrip(t *testing.T) {

@@ -1230,6 +1230,7 @@ function initMovableDrag() {
     );
     bindManagedImageResizers();
     initAppearanceColorFields();
+    initFontPreviews();
     initLetterHeroFields();
   }
 
@@ -1307,6 +1308,28 @@ function initMovableDrag() {
         if (target) target.textContent = input.value;
       });
     });
+  }
+
+  // Font preview spans next to the body/heading font dropdowns: show the
+  // selected font's name in that font. Each option carries its stack in
+  // data-stack; the select names its preview span in data-preview-target.
+  function initFontPreviews() {
+    document
+      .querySelectorAll("select.font-select[data-preview-target]")
+      .forEach((select) => {
+        if (select.dataset.fontPreviewBound === "true") return;
+        select.dataset.fontPreviewBound = "true";
+        const sync = () => {
+          const preview = document.getElementById(select.dataset.previewTarget);
+          const option = select.options[select.selectedIndex];
+          if (!preview || !option) return;
+          preview.textContent = option.text.split(" (")[0];
+          if (option.dataset.stack)
+            preview.style.fontFamily = option.dataset.stack;
+        };
+        select.addEventListener("change", sync);
+        sync();
+      });
   }
 
   function bindImageResize(

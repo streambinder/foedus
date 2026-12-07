@@ -183,7 +183,7 @@ func TestRenderWriteErrorSweeps(t *testing.T) {
 
 	sweepComponent(t, "setup guard", SetupGuard("en", i18n.NewT("en")))
 	sweepComponent(t, "layout full", Layout("Title", "en", i18n.NewT("en"), ogMeta, true,
-		[]ImagePreload{{Href: "/media/1", Media: "(max-width: 767px)"}, {Href: "/media/2"}}, "--x:1;", ""))
+		[]ImagePreload{{Href: "/media/1", Media: "(max-width: 767px)"}, {Href: "/media/2"}}, "--x:1;", "", "", ""))
 	sweepComponent(t, "dashboard layout", DashboardLayout("Title", "en", "testnonce"))
 
 	sweepComponent(t, "donut", Donut("Types", 8, 8, []DonutSlice{
@@ -438,7 +438,7 @@ func sweepPhaseFixtures(t *testing.T, size int) {
 	sweepComponent(t, "edit gift phase", EditGift(models.Gift{ID: 4, Amount: 50, Donor: "Alice", RegistryItemID: intPtr(2), Confirmed: true},
 		[]models.RegistryItem{{ID: 1, Name: "Toaster"}, {ID: 2, Name: "Lamp"}}, fullSettings(), "csrf", "nonce", translator, "en"))
 	sweepComponent(t, "layout phase", Layout("Title", "en", translator, ogMeta, true,
-		[]ImagePreload{{Href: "/media/1", Media: "(max-width: 767px)"}, {Href: "/media/2"}}, "--x:1;", ""))
+		[]ImagePreload{{Href: "/media/1", Media: "(max-width: 767px)"}, {Href: "/media/2"}}, "--x:1;", "", "", ""))
 }
 
 // The coarse sweep steps the failure budget by up to 12 bytes, so short
@@ -607,7 +607,7 @@ func TestRenderChildError(t *testing.T) {
 
 	var buf bytes.Buffer
 	ctx := templ.WithChildren(context.Background(), broken)
-	if err := Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "").Render(ctx, &buf); err == nil {
+	if err := Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "", "", "").Render(ctx, &buf); err == nil {
 		t.Error("layout with a failing child succeeded, want an error")
 	}
 
@@ -624,7 +624,7 @@ func TestRenderChildError(t *testing.T) {
 	})
 	buf.Reset()
 	ctx = templ.WithChildren(context.Background(), working)
-	if err := Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "").Render(ctx, &buf); err != nil {
+	if err := Layout("Title", "en", i18n.NewT("en"), OGMeta{}, false, nil, "", "", "", "").Render(ctx, &buf); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Contains(buf.Bytes(), []byte("child-content")) {

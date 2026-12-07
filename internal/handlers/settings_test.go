@@ -382,6 +382,103 @@ func TestSaveSettingsLetterHeroMode(t *testing.T) {
 	}
 }
 
+func TestSaveSettingsDefaultFont(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+
+	// empty falls back to the default
+	form := baseSettingsForm()
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("empty font save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.DefaultFont != models.DefaultFontInter {
+		t.Errorf("empty font saved as %q, want inter", saved.DefaultFont)
+	}
+
+	for _, font := range []string{models.DefaultFontMontserrat, models.DefaultFontCormorant} {
+		form := baseSettingsForm()
+		form.Set("default_font", font)
+		status, _, _ := postForm(t, app, "/dashboard/settings", form)
+		if status != 302 {
+			t.Fatalf("font %q save: status %d, want 302", font, status)
+		}
+		saved, err := database.GetSettings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.DefaultFont != font {
+			t.Errorf("font saved as %q, want %q", saved.DefaultFont, font)
+		}
+	}
+
+	// a value outside the set is refused and the previous font stays
+	form = baseSettingsForm()
+	form.Set("default_font", "roboto")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 400 {
+		t.Fatalf("invalid font save: status %d, want 400", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.DefaultFont != models.DefaultFontCormorant {
+		t.Errorf("font changed after rejection: %q, want cormorant", saved.DefaultFont)
+	}
+}
+
+func TestSaveSettingsHeadingFont(t *testing.T) {
+	setupDB(t)
+	configureSettings(t, nil)
+	app := newTestApp()
+	defer app.Shutdown()
+	form := baseSettingsForm()
+	status, _, _ := postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("empty heading font save: status %d, want 302", status)
+	}
+	saved, err := database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HeadingFont != models.HeadingFontPlayfair {
+		t.Errorf("empty heading font saved as %q, want playfair", saved.HeadingFont)
+	}
+	form = baseSettingsForm()
+	form.Set("heading_font", models.HeadingFontLora)
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 302 {
+		t.Fatalf("heading font %q save: status %d, want 302", models.HeadingFontLora, status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HeadingFont != models.HeadingFontLora {
+		t.Errorf("heading font saved as %q, want lora", saved.HeadingFont)
+	}
+	form = baseSettingsForm()
+	form.Set("heading_font", "roboto")
+	status, _, _ = postForm(t, app, "/dashboard/settings", form)
+	if status != 400 {
+		t.Fatalf("invalid heading font save: status %d, want 400", status)
+	}
+	saved, err = database.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.HeadingFont != models.HeadingFontLora {
+		t.Errorf("heading font changed after rejection: %q, want lora", saved.HeadingFont)
+	}
+}
+
 func TestSaveSettingsLetterHeroImages(t *testing.T) {
 	setupDB(t)
 	configureSettings(t, nil)

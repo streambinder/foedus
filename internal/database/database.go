@@ -209,6 +209,8 @@ func migrate() {
 			letter_hero_mode            TEXT NOT NULL DEFAULT 'none',
 			letter_hero_desktop_media_id INTEGER REFERENCES media(id),
 			letter_hero_mobile_media_id  INTEGER REFERENCES media(id),
+			default_font                TEXT NOT NULL DEFAULT '` + models.DefaultDefaultFont + `',
+			heading_font                TEXT NOT NULL DEFAULT '` + models.DefaultDefaultHeadingFont + `',
 			hero_kicker_hidden     INTEGER NOT NULL DEFAULT 0,
 			hero_kicker_size       INTEGER NOT NULL DEFAULT 100,
 			hero_names_hidden      INTEGER NOT NULL DEFAULT 0,

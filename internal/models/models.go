@@ -95,6 +95,172 @@ func IsLetterHeroMode(s string) bool {
 	return false
 }
 
+// Default font options: the body font the dashboard can select. Inter is
+// the default a fresh settings row carries. The others are Google Fonts
+// alternatives, loaded on demand in the layout.
+const (
+	DefaultFontInter      = "inter"
+	DefaultFontSourceSans = "source-sans"
+	DefaultFontMontserrat = "montserrat"
+	DefaultFontJost       = "jost"
+	DefaultFontWorkSans   = "work-sans"
+	DefaultFontCormorant  = "cormorant"
+)
+
+// DefaultDefaultFont is the font a fresh settings row carries.
+const DefaultDefaultFont = DefaultFontInter
+
+// IsDefaultFont reports whether s is a valid default font.
+func IsDefaultFont(s string) bool {
+	switch s {
+	case DefaultFontInter, DefaultFontSourceSans, DefaultFontMontserrat, DefaultFontJost, DefaultFontWorkSans, DefaultFontCormorant:
+		return true
+	}
+	return false
+}
+
+// DefaultFontStack maps a default font value to its CSS font stack. An
+// empty or unknown value falls back to Inter, the current rendering.
+func DefaultFontStack(font string) string {
+	switch font {
+	case DefaultFontSourceSans:
+		return `"Source Sans 3", sans-serif`
+	case DefaultFontMontserrat:
+		return `Montserrat, sans-serif`
+	case DefaultFontJost:
+		return `Jost, sans-serif`
+	case DefaultFontWorkSans:
+		return `"Work Sans", sans-serif`
+	case DefaultFontCormorant:
+		return `"Cormorant Garamond", serif`
+	default:
+		return `Inter, sans-serif`
+	}
+}
+
+// DefaultFontGoogleFamily maps a default font value to its Google Fonts
+// css2 family fragment. An empty or unknown value falls back to Inter.
+func DefaultFontGoogleFamily(font string) string {
+	switch font {
+	case DefaultFontSourceSans:
+		return "Source+Sans+3:wght@300;400;500;600"
+	case DefaultFontMontserrat:
+		return "Montserrat:wght@300;400;500;600"
+	case DefaultFontJost:
+		return "Jost:wght@300;400;500;600"
+	case DefaultFontWorkSans:
+		return "Work+Sans:wght@300;400;500;600"
+	case DefaultFontCormorant:
+		return "Cormorant+Garamond:wght@300;400;500;600"
+	default:
+		return "Inter:wght@300;400;500;600"
+	}
+}
+
+// Heading font options: the display font the dashboard can select. Playfair
+// Display is the default a fresh settings row carries. The others are Google
+// Fonts serif alternatives, loaded on demand in the layout.
+const (
+	HeadingFontPlayfair         = "playfair"
+	HeadingFontCormorant        = "cormorant"
+	HeadingFontLora             = "lora"
+	HeadingFontEBGaramond       = "eb-garamond"
+	HeadingFontLibreBaskerville = "libre-baskerville"
+)
+
+// DefaultDefaultHeadingFont is the heading font a fresh settings row carries.
+const DefaultDefaultHeadingFont = HeadingFontPlayfair
+
+// IsHeadingFont reports whether s is a valid heading font.
+func IsHeadingFont(s string) bool {
+	switch s {
+	case HeadingFontPlayfair, HeadingFontCormorant, HeadingFontLora, HeadingFontEBGaramond, HeadingFontLibreBaskerville:
+		return true
+	}
+	return false
+}
+
+// HeadingFontStack maps a heading font value to its CSS font stack. An
+// empty or unknown value falls back to Playfair Display, the current rendering.
+func HeadingFontStack(font string) string {
+	switch font {
+	case HeadingFontCormorant:
+		return `"Cormorant Garamond", serif`
+	case HeadingFontLora:
+		return `Lora, serif`
+	case HeadingFontEBGaramond:
+		return `"EB Garamond", serif`
+	case HeadingFontLibreBaskerville:
+		return `"Libre Baskerville", serif`
+	default:
+		return `"Playfair Display", serif`
+	}
+}
+
+// HeadingFontGoogleFamily maps a heading font value to its Google Fonts
+// css2 family fragment. An empty or unknown value falls back to Playfair Display.
+func HeadingFontGoogleFamily(font string) string {
+	switch font {
+	case HeadingFontCormorant:
+		return "Cormorant+Garamond:wght@400;700"
+	case HeadingFontLora:
+		return "Lora:wght@400;700"
+	case HeadingFontEBGaramond:
+		return "EB+Garamond:wght@400;700"
+	case HeadingFontLibreBaskerville:
+		return "Libre+Baskerville:wght@400;700"
+	default:
+		return "Playfair+Display:wght@400;700"
+	}
+}
+
+// DefaultFontName maps a default font value to its plain display name, the
+// text the dashboard preview shows. An empty or unknown value falls back to Inter.
+func DefaultFontName(font string) string {
+	switch font {
+	case DefaultFontSourceSans:
+		return "Source Sans 3"
+	case DefaultFontMontserrat:
+		return "Montserrat"
+	case DefaultFontJost:
+		return "Jost"
+	case DefaultFontWorkSans:
+		return "Work Sans"
+	case DefaultFontCormorant:
+		return "Cormorant Garamond"
+	default:
+		return "Inter"
+	}
+}
+
+// HeadingFontName maps a heading font value to its plain display name, the
+// text the dashboard preview shows. An empty or unknown value falls back to
+// Playfair Display.
+func HeadingFontName(font string) string {
+	switch font {
+	case HeadingFontCormorant:
+		return "Cormorant Garamond"
+	case HeadingFontLora:
+		return "Lora"
+	case HeadingFontEBGaramond:
+		return "EB Garamond"
+	case HeadingFontLibreBaskerville:
+		return "Libre Baskerville"
+	default:
+		return "Playfair Display"
+	}
+}
+
+// DefaultFontValues lists every valid default font value, default first.
+func DefaultFontValues() []string {
+	return []string{DefaultFontInter, DefaultFontSourceSans, DefaultFontMontserrat, DefaultFontJost, DefaultFontWorkSans, DefaultFontCormorant}
+}
+
+// HeadingFontValues lists every valid heading font value, default first.
+func HeadingFontValues() []string {
+	return []string{HeadingFontPlayfair, HeadingFontCormorant, HeadingFontLora, HeadingFontEBGaramond, HeadingFontLibreBaskerville}
+}
+
 var hexColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // IsHexColor reports whether s is a strict #rrggbb colour. Both the dashboard
@@ -156,6 +322,11 @@ type Settings struct {
 	LetterHeroMode           string
 	LetterHeroDesktopMediaID int
 	LetterHeroMobileMediaID  int
+	// Default font: the body font, selectable in the dashboard. An empty
+	// value read from a row written before the column existed falls back
+	// to Inter at render time, as HeroTextAnchor and GiftsMode do.
+	DefaultFont string
+	HeadingFont string
 	// Per-element text display of the built-in landing and gift sections.
 	// Hidden flags default to false (shown) and sizes to 100 (%): the zero
 	// value of Settings renders exactly like the site before these fields

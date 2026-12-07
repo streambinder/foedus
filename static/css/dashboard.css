@@ -1444,3 +1444,21 @@ code {
   font-size: 0.85rem;
   color: var(--dashboard-muted, #6b675f);
 }
+
+.font-select-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.font-select-row select {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
+}
+
+.font-preview {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
