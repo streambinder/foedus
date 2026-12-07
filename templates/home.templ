@@ -130,26 +130,34 @@ func customSectionAnchor(plan homeSectionPlan, section models.CustomSection) str
 	return "#custom-" + strconv.Itoa(section.ID)
 }
 
+// canonicalBuiltIns is the full six-anchor built-in order. Both the
+// dashboard and the homepage merge custom sections against this list,
+// so a position means the same gap in both places; the homepage then
+// drops the built-ins that do not render from the order.
+var canonicalBuiltIns = []string{"#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+
 // planHomeSections merges the custom sections into the rendered built-in
-// order. The built-ins keep their canonical relative order — landing,
-// venues, soundtrack, places, honeymoon, registry — with only the ones
-// that render taking a place. A custom section with position P renders
-// before the built-in at rendered place P, and a position past the last
-// built-in renders after it. Ties at one position keep the dashboard
-// form order. Sections invisible in the language are left out entirely.
+// order. The merge runs against the full canonical order, so a custom
+// dropped between two built-ins that do not render still lands between
+// the same rendered neighbours the dashboard shows: a position past the
+// last rendered built-in is the only one that renders after it. The
+// order then drops the built-ins that do not render, while the
+// before-map keeps the canonical keys, so the template renders each
+// custom in its gap even when the built-in it precedes stays hidden.
+// Sections invisible in the language are left out entirely.
 func planHomeSections(playlist string, places, honeymoon []models.Place, bankConfigured bool, customs []models.CustomSection, lang string) homeSectionPlan {
-	builtIns := []string{"#landing", "#venues"}
+	rendered := []string{"#landing", "#venues"}
 	if hasSpotifyPlaylist(playlist) {
-		builtIns = append(builtIns, "#soundtrack")
+		rendered = append(rendered, "#soundtrack")
 	}
 	if len(places) > 0 {
-		builtIns = append(builtIns, "#places")
+		rendered = append(rendered, "#places")
 	}
 	if len(honeymoon) > 0 {
-		builtIns = append(builtIns, "#honeymoon")
+		rendered = append(rendered, "#honeymoon")
 	}
 	if bankConfigured {
-		builtIns = append(builtIns, "#registry")
+		rendered = append(rendered, "#registry")
 	}
 	// visible customs in merge order: position, then the form order the
 	// slice already arrives in (sort_order, id). A stable sort keeps the
@@ -161,7 +169,23 @@ func planHomeSections(playlist string, places, honeymoon []models.Place, bankCon
 		}
 	}
 	sort.SliceStable(visible, func(i, j int) bool { return visible[i].Position < visible[j].Position })
-	return mergeCustomSections(builtIns, visible)
+	plan := mergeCustomSections(canonicalBuiltIns, visible)
+	renderedSet := make(map[string]bool, len(rendered))
+	for _, anchor := range rendered {
+		renderedSet[anchor] = true
+	}
+	customAnchors := make(map[string]bool, len(plan.anchors))
+	for _, anchor := range plan.anchors {
+		customAnchors[anchor] = true
+	}
+	order := make([]string, 0, len(plan.order))
+	for _, anchor := range plan.order {
+		if renderedSet[anchor] || customAnchors[anchor] {
+			order = append(order, anchor)
+		}
+	}
+	plan.order = order
+	return plan
 }
 
 // builtInAnchors are the canonical built-in section anchors. A custom
@@ -233,13 +257,12 @@ func mergeCustomSections(builtIns []string, customs []models.CustomSection) home
 }
 
 // planDashboardSections merges the custom sections into the full six-anchor
-// built-in order for the dashboard: unlike planHomeSections, which keeps
-// only the built-ins that render, the dashboard lists every built-in,
+// built-in order for the dashboard: the dashboard lists every built-in,
 // greyed or not, so the admin sees and drags against the whole homepage.
 // Every custom section is listed, whether or not it renders in a
 // language. Ties at one position keep the dashboard form order.
 func planDashboardSections(customs []models.CustomSection) homeSectionPlan {
-	builtIns := []string{"#landing", "#venues", "#soundtrack", "#places", "#honeymoon", "#registry"}
+	builtIns := canonicalBuiltIns
 	ordered := make([]models.CustomSection, len(customs))
 	copy(ordered, customs)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Position < ordered[j].Position })
@@ -769,7 +792,10 @@ templ Home(settings models.Settings, content HomeContent, registryItems []models
 		for _, cs := range plan.before["#places"] {
 			@CustomSection(settings, cs, plan, lang)
 		}
-		if len(content.Places) > 0 || len(content.Honeymoon) > 0 {
+		// The guard also opens for customs before the honeymoon: the
+		// built-in honeymoon may stay hidden while a custom in its gap
+		// still renders, between the places section and the honeymoon.
+		if len(content.Places) > 0 || len(content.Honeymoon) > 0 || len(plan.before["#honeymoon"]) > 0 {
 				<svg class="places-filter-defs" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute">
 					<filter id="places-pin-photo-filter">
 						<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="noise"></feTurbulence>

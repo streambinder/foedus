@@ -518,6 +518,35 @@ func TestPlanCustomBuiltinAnchorCollision(t *testing.T) {
 	}
 }
 
+func TestPlanHomeSectionsMatchDashboardWithHiddenBuiltIns(t *testing.T) {
+	// the reported site state: no playlist, no places, no honeymoon
+	// places, bank details set, so only landing, venues and registry
+	// render; the custom honeymoon section sits between the grey
+	// soundtrack and places rows in the dashboard, at position 4.
+	customs := []models.CustomSection{{ID: 69, Position: 4, HeaderIt: "Viaggio di nozze", HeaderEn: "Honeymoon", BodyIt: "Il viaggio", BodyEn: "The trip"}}
+	dashboard := planDashboardSections(customs)
+	wantDashboard := []string{"#landing", "#venues", "#soundtrack", "#custom-honeymoon", "#places", "#honeymoon", "#registry"}
+	if got := dashboard.order; !slices.Equal(got, wantDashboard) {
+		t.Errorf("dashboard order = %v, want %v", got, wantDashboard)
+	}
+	plan := planHomeSections("", nil, nil, true, customs, "en")
+	want := []string{"#landing", "#venues", "#custom-honeymoon", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("home order = %v, want %v", got, want)
+	}
+	if got := plan.before["#places"]; len(got) != 1 || got[0].ID != 69 {
+		t.Errorf("before places = %+v, want the custom section", got)
+	}
+	// a custom before the hidden honeymoon still takes its place in
+	// the order, ahead of the registry
+	customs = []models.CustomSection{{ID: 70, Position: 5, HeaderEn: "Honeymoon notes", BodyEn: "Notes"}}
+	plan = planHomeSections("", nil, nil, true, customs, "en")
+	want = []string{"#landing", "#venues", "#honeymoon-notes", "#registry"}
+	if got := plan.order; !slices.Equal(got, want) {
+		t.Errorf("home order before hidden honeymoon = %v, want %v", got, want)
+	}
+}
+
 func TestCustomSectionTextAndBackground(t *testing.T) {
 	section := models.CustomSection{
 		HeaderIt: "Titolo", SubtitleIt: "Sottotitolo", BodyIt: "Corpo",
