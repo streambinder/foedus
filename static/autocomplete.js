@@ -8,6 +8,15 @@
   // search below; other short queries retry once without generic
   // venue words, so "parrocchia san clemente i papa" also tries
   // "san clemente papa".
+  //
+  // Search is two-phase: the plain provider results answer first and
+  // the anchored search only upgrades them, never gates them. A
+  // multi-step search that gates rendering reads as a broken field
+  // for seconds, and a place the map data does not know (a car park
+  // OpenStreetMap never mapped) makes the anchored chain fail slowly.
+  // A result counts only when it carries the query's distinctive
+  // token: a list of fuzzy matches on the venue word alone is an
+  // honest empty state, not a hit from another region.
   // ---------------------------------------------------------------
   const GENERIC_TOKENS = new Set([
     "chiesa",
@@ -38,6 +47,52 @@
     "the",
     "of",
   ]);
+
+  // Venue-type words carry no distinctive information: the longest
+  // token is usually the distinctive one ("colonnetta", not "villa"),
+  // but a venue word can be the longest ("parcheggio" in "parcheggio
+  // abbazia di s. maria di farfa") and then it promotes an unrelated
+  // venue that happens to share it, a hotel car park in Marche for a
+  // Farfa car park.
+  const VENUE_TOKENS = new Set([
+    "parcheggio",
+    "parking",
+    "villa",
+    "hotel",
+    "albergo",
+    "agriturismo",
+    "ristorante",
+    "trattoria",
+    "osteria",
+    "pizzeria",
+    "locanda",
+  ]);
+
+  // The token a result must carry to count as a match for this query:
+  // the longest token once generic and venue words are out. Falls back
+  // to the longest generic-stripped token, then to the longest token
+  // of the query, so a query made only of venue words still matches.
+  function distinctiveToken(query) {
+    const stripped = tokenize(stripGeneric(query));
+    const distinctive = stripped.filter((t) => !VENUE_TOKENS.has(t));
+    const pool = distinctive.length ? distinctive : stripped;
+    if (!pool.length) {
+      return tokenize(query).reduce(
+        (a, b) => (b.length > a.length ? b : a),
+        "",
+      );
+    }
+    return pool.reduce((a, b) => (b.length > a.length ? b : a));
+  }
+
+  function matchesDistinctive(item, query) {
+    const token = distinctiveToken(query);
+    if (!token) return true;
+    return (
+      tokenCoverage([token], item.name) === 1 ||
+      tokenCoverage([token], item.address) === 1
+    );
+  }
 
   function normalizeNominatim(item) {
     const name =
@@ -131,6 +186,92 @@
       ([photon, nominatim]) => mergeResults([photon, nominatim]),
     );
   }
+
+  // A pasted pair of coordinates pins the place directly: no provider
+  // knows every car park, and a "lat, lng" query sent to them as text
+  // returns the nearest street, or nothing at all. Both parts need a
+  // decimal point, so a half-typed pair never pins early; the value is
+  // re-parsed on every keystroke, so the final value always wins.
+  function parseCoordinates(raw) {
+    const text = (raw || "").trim();
+    const m =
+      /^\(?\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*\)?$/.exec(text) ||
+      /^\(?\s*(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*\)?$/.exec(text);
+    if (!m) return null;
+    const lat = Number(m[1]);
+    const lng = Number(m[2]);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180 ||
+      (lat === 0 && lng === 0)
+    ) {
+      return null;
+    }
+    return { lat: lat, lng: lng };
+  }
+
+  window.FoedusParseCoordinates = parseCoordinates;
+
+  // A pasted Google Maps link carries the place directly: full links
+  // parse locally, short links resolve through the dashboard because
+  // the browser cannot follow their redirect under CORS.
+  function parseMapsLink(raw) {
+    let name = "";
+    const placeMatch = raw.match(/\/place\/([^/]+)/);
+    if (placeMatch) {
+      try {
+        name = decodeURIComponent(placeMatch[1]).replace(/\+/g, " ").trim();
+      } catch {
+        name = "";
+      }
+    }
+    const pin = raw.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    const at = raw.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    const m = pin || at;
+    if (!m) return null;
+    return { name: name, lat: m[1], lng: m[2] };
+  }
+
+  function mapsLinkOf(value) {
+    let u;
+    try {
+      u = new URL(value);
+    } catch {
+      return null;
+    }
+    const host = u.hostname.toLowerCase();
+    const short = host === "maps.app.goo.gl" || host === "goo.gl";
+    const full =
+      /(^|\.)google\.[a-z]{2,}(\.[a-z]{2})?$/.test(host) &&
+      (u.pathname.includes("/maps") || u.pathname.includes("/place/"));
+    if (!short && !full) return null;
+    return { url: value, place: parseMapsLink(value) };
+  }
+
+  function resolveMapsLink(link) {
+    if (link.place) {
+      return Promise.resolve({
+        name: link.place.name || "",
+        lat: link.place.lat || "",
+        lng: link.place.lng || "",
+      });
+    }
+    return fetchJSON(
+      "/dashboard/places/resolve?url=" + encodeURIComponent(link.url),
+    ).then((res) => ({
+      name: res.name || "",
+      lat: String(res.lat || ""),
+      lng: String(res.lng || ""),
+    }));
+  }
+
+  window.FoedusParseMapsLink = parseMapsLink;
+  window.FoedusMapsLinkOf = mapsLinkOf;
+  window.FoedusResolveMapsLink = resolveMapsLink;
 
   function tokenize(text) {
     return text
@@ -279,13 +420,16 @@
   }
 
   // Plain-path ranking: name coverage weighs double, address coverage
-  // single, and an item matching the longest query token in its name
-  // gets a bonus, because the longest token is usually the distinctive
-  // one ("colonnetta", not "villa"). Ties keep provider order.
+  // single, and an item matching the distinctive token in its name
+  // gets a bonus, because the distinctive token is usually the one
+  // that identifies the place ("colonnetta", not "villa"). Ties keep
+  // provider order.
   function rankByCoverage(items, query) {
     const tokens = tokenize(stripGeneric(query));
     if (!tokens.length || items.length < 2) return items;
-    const longest = tokens.reduce((a, b) => (b.length > a.length ? b : a));
+    const longest =
+      distinctiveToken(query) ||
+      tokens.reduce((a, b) => (b.length > a.length ? b : a));
     const scored = items.map((item, idx) => {
       let score =
         2 * tokenCoverage(tokens, item.name) +
@@ -301,8 +445,9 @@
   // place ("villa colonnetta giardini e roseti") when the map data
   // knows a shorter name ("colonnetta la memoria"): drop one trailing
   // token at a time. A step counts only when some result matches the
-  // step's longest token, so fuzzy matches on the generic words alone
-  // ("villa", "giardini") never end the search early.
+  // step's distinctive token, so fuzzy matches on the generic words
+  // alone ("villa", "giardini") or on the venue word alone
+  // ("parcheggio") never end the search early.
   function ladderSearch(query) {
     const tokens = tokenize(query);
     const steps = [];
@@ -312,7 +457,9 @@
     function attempt(idx) {
       if (idx >= steps.length) return Promise.resolve([]);
       const step = steps[idx];
-      const longest = step.reduce((a, b) => (b.length > a.length ? b : a));
+      const longest =
+        distinctiveToken(step.join(" ")) ||
+        step.reduce((a, b) => (b.length > a.length ? b : a));
       return fetchProviders(step.join(" ")).then((items) => {
         const accepted = items.filter(
           (item) => tokenCoverage([longest], item.name) === 1,
@@ -324,39 +471,63 @@
     return attempt(0);
   }
 
-  function searchPlaces(query) {
-    const providers = fetchProviders(query);
-    const anchored = anchoredSearch(query);
-    return Promise.all([providers, anchored]).then(([items, anch]) => {
-      if (anch) {
-        const pool = mergeResults([anch.items, items]);
-        return rankWithAnchor(pool, query, anch.anchor);
-      }
+  // Two-phase search. The plain provider results answer first through
+  // onUpdate; the anchored search only upgrades them, with a budget,
+  // and the ladder only runs when the plain results carry nothing
+  // distinctive. When nothing carries the distinctive token the
+  // answer is an empty list, not the fuzzy junk the providers
+  // returned. Callers render from onUpdate; the promise resolves with
+  // the final list.
+  function searchPlaces(query, onUpdate) {
+    const keyOf = (items) =>
+      items.map((i) => `${i.name}@${i.lat},${i.lon}`).join("|");
+    let notifiedKey = null;
+    function notify(items) {
+      if (typeof onUpdate !== "function") return;
+      const key = keyOf(items);
+      if (key === notifiedKey) return;
+      notifiedKey = key;
+      onUpdate(items);
+    }
+    const plain = fetchProviders(query).then((items) => {
       const relaxed = relaxQuery(query);
       const merged =
         items.length >= 3 || !relaxed
           ? Promise.resolve(items)
           : fetchProviders(relaxed).then((more) => mergeResults([items, more]));
-      return merged.then((all) => {
-        const ranked = rankByCoverage(all, query);
-        // the search is satisfied only when some result carries the
-        // distinctive token in its name; a list of fuzzy matches on
-        // the generic words alone still earns the relaxation ladder,
-        // whose finds merge ahead of the junk
-        const tokens = tokenize(stripGeneric(query));
-        const longest = tokens.reduce(
-          (a, b) => (b.length > a.length ? b : a),
-          "",
-        );
-        const satisfied =
-          longest &&
-          ranked.some((item) => tokenCoverage([longest], item.name) === 1);
-        if (satisfied) return ranked;
-        return ladderSearch(query).then((found) =>
-          found.length
-            ? rankByCoverage(mergeResults([found, ranked]), query)
-            : ranked,
-        );
+      return merged.then((all) => rankByCoverage(all, query));
+    });
+    return plain.then((ranked) => {
+      const good = ranked.filter((item) => matchesDistinctive(item, query));
+      if (good.length) notify(good);
+      // the anchored search is an upgrade, not a gate: a slow provider
+      // must not hold the answer hostage while it fails to validate
+      const anchored = Promise.race([
+        anchoredSearch(query),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+      return anchored.then((anch) => {
+        if (anch) {
+          const pool = mergeResults([anch.items, good]);
+          const final = rankWithAnchor(pool, query, anch.anchor);
+          notify(final);
+          return final;
+        }
+        if (good.length) return good;
+        return ladderSearch(query).then((found) => {
+          if (!found.length) {
+            notify([]);
+            return [];
+          }
+          const final = rankByCoverage(
+            mergeResults([found, ranked]).filter((item) =>
+              matchesDistinctive(item, query),
+            ),
+            query,
+          );
+          notify(final);
+          return final;
+        });
       });
     });
   }
@@ -498,8 +669,8 @@
       results = [];
       activeIndex = -1;
       renderSearching(dropdown);
-      searchPlaces(query)
-        .then((items) => {
+      window
+        .FoedusSearchPlaces(query, (items) => {
           if (seq === searchSeq) render(items);
         })
         .catch(() => {
@@ -512,61 +683,20 @@
     // a pasted google maps link carries the place directly: full links
     // parse locally, short links resolve through the dashboard because
     // the browser cannot follow their redirect under CORS
-    function parseMapsLink(raw) {
-      let name = "";
-      const placeMatch = raw.match(/\/place\/([^/]+)/);
-      if (placeMatch) {
-        try {
-          name = decodeURIComponent(placeMatch[1]).replace(/\+/g, " ").trim();
-        } catch {
-          name = "";
-        }
-      }
-      const pin = raw.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-      const at = raw.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-      const m = pin || at;
-      if (!m) return null;
-      return { name, lat: m[1], lng: m[2] };
-    }
-
-    function mapsLinkOf(value) {
-      let u;
-      try {
-        u = new URL(value);
-      } catch {
-        return null;
-      }
-      const host = u.hostname.toLowerCase();
-      const short = host === "maps.app.goo.gl" || host === "goo.gl";
-      const full =
-        /(^|\.)google\.[a-z]{2,}(\.[a-z]{2})?$/.test(host) &&
-        (u.pathname.includes("/maps") || u.pathname.includes("/place/"));
-      if (!short && !full) return null;
-      return { url: value, place: parseMapsLink(value) };
-    }
-
     async function importMapsLink(link) {
       const seq = ++searchSeq;
       renderSearching(dropdown);
       try {
-        let place = link.place;
-        if (!place) {
-          const res = await fetchJSON(
-            "/dashboard/places/resolve?url=" + encodeURIComponent(link.url),
-          );
-          place = {
-            name: res.name || "",
-            lat: String(res.lat || ""),
-            lng: String(res.lng || ""),
-          };
-        }
+        const place = await resolveMapsLink(link);
         if (seq !== searchSeq) return;
         nameHidden.value = place.name;
         addressHidden.value = "";
         if (cityHidden) cityHidden.value = "";
         if (latHidden) latHidden.value = place.lat;
         if (lngHidden) lngHidden.value = place.lng;
-        input.value = place.name;
+        input.value =
+          place.name ||
+          (place.lat && place.lng ? `${place.lat}, ${place.lng}` : "");
         hide();
       } catch {
         if (seq !== searchSeq) return;
@@ -574,11 +704,28 @@
       }
     }
 
+    // pasted coordinates pin the venue directly, with no provider
+    // round-trip: the latitude and longitude fields below the search
+    // box show the pinned values
+    function applyCoordinates(coords) {
+      clearTimeout(debounceTimer);
+      nameHidden.value = "";
+      addressHidden.value = "";
+      if (cityHidden) cityHidden.value = "";
+      if (latHidden) latHidden.value = String(coords.lat);
+      if (lngHidden) lngHidden.value = String(coords.lng);
+      hide();
+    }
+
     input.addEventListener("input", () => {
       const link = mapsLinkOf(input.value.trim());
+      const coords = parseCoordinates(input.value.trim());
       if (!input.value.trim()) {
         // an emptied field clears the venue altogether
         clearSelection();
+      } else if (coords) {
+        applyCoordinates(coords);
+        return;
       } else if (!link) {
         // the field mirrors what the admin sees: the text before the
         // first comma is the name the public pages show, the rest is

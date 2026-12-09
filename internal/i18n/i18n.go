@@ -135,8 +135,8 @@ var translations = map[string]map[string]string{
 
 		// dashboard - placeholders
 		"placeholder.name":              "Name",
-		"placeholder.ceremony_address":  "Ceremony address",
-		"placeholder.reception_address": "Reception address",
+		"placeholder.ceremony_address":  "Search by name, Maps link, or coordinates…",
+		"placeholder.reception_address": "Search by name, Maps link, or coordinates…",
 		"placeholder.first_name":        "First name",
 		"placeholder.last_name":         "Last name",
 		"placeholder.search":            "Search...",
@@ -372,8 +372,8 @@ var translations = map[string]map[string]string{
 		"label.place_image":               "Image",
 		"label.parking_address":           "Address",
 		"placeholder.place_label":         "e.g. First date",
-		"placeholder.place_address":       "Search for an address...",
-		"placeholder.parking_address":     "Search for an address...",
+		"placeholder.place_address":       "Search by name, Maps link, or coordinates…",
+		"placeholder.parking_address":     "Search by name, Maps link, or coordinates…",
 		"btn.add_place":                   "Add place",
 		"btn.add_honeymoon_location":      "Add honeymoon stop",
 		"btn.add_parking":                 "Add parking spot",
@@ -514,8 +514,8 @@ var translations = map[string]map[string]string{
 
 		// dashboard - placeholders
 		"placeholder.name":              "Nome",
-		"placeholder.ceremony_address":  "Indirizzo cerimonia",
-		"placeholder.reception_address": "Indirizzo ricevimento",
+		"placeholder.ceremony_address":  "Cerca per nome, link Maps o coordinate…",
+		"placeholder.reception_address": "Cerca per nome, link Maps o coordinate…",
 		"placeholder.first_name":        "Nome",
 		"placeholder.last_name":         "Cognome",
 		"placeholder.search":            "Cerca tra gli invitati...",
@@ -751,8 +751,8 @@ var translations = map[string]map[string]string{
 		"label.place_image":               "Immagine",
 		"label.parking_address":           "Indirizzo",
 		"placeholder.place_label":         "es. Primo appuntamento",
-		"placeholder.place_address":       "Cerca un indirizzo...",
-		"placeholder.parking_address":     "Cerca un indirizzo...",
+		"placeholder.place_address":       "Cerca per nome, link Maps o coordinate…",
+		"placeholder.parking_address":     "Cerca per nome, link Maps o coordinate…",
 		"btn.add_place":                   "Aggiungi luogo",
 		"btn.add_honeymoon_location":      "Aggiungi tappa",
 		"btn.add_parking":                 "Aggiungi parcheggio",

@@ -524,8 +524,7 @@ function initDashboardFeatures() {
       activeIndex = -1;
       window.FoedusRenderSearching(dropdown);
       window
-        .FoedusSearchPlaces(query)
-        .then((items) => {
+        .FoedusSearchPlaces(query, (items) => {
           if (seq === searchSeq) render(items);
         })
         .catch(() => {
@@ -533,7 +532,52 @@ function initDashboardFeatures() {
         });
     }
 
+    // pasted coordinates pin the place directly, with no provider
+    // round-trip: the badge next to the card number shows the pinned
+    // values, which is what the form submits
+    function applyCoordinates(coords) {
+      clearTimeout(debounceTimer);
+      if (nameHidden) nameHidden.value = "";
+      if (addressHidden) addressHidden.value = "";
+      latHidden.value = String(coords.lat);
+      lngHidden.value = String(coords.lng);
+      selectedDisplay = input.value;
+      renderCoordsBadge(card, coords.lat, coords.lng);
+      hide();
+    }
+
+    // a pasted google maps link carries the place directly: full links
+    // parse locally, short links resolve through the dashboard because
+    // the browser cannot follow their redirect under CORS
+    function importMapsLink(link) {
+      const seq = ++searchSeq;
+      window.FoedusRenderSearching(dropdown);
+      window
+        .FoedusResolveMapsLink(link)
+        .then((place) => {
+          if (seq !== searchSeq) return;
+          if (nameHidden) nameHidden.value = place.name;
+          if (addressHidden) addressHidden.value = "";
+          latHidden.value = place.lat || "0";
+          lngHidden.value = place.lng || "0";
+          input.value =
+            place.name ||
+            (place.lat && place.lng ? `${place.lat}, ${place.lng}` : "");
+          selectedDisplay = input.value;
+          renderCoordsBadge(card, place.lat, place.lng);
+          hide();
+        })
+        .catch(() => {
+          if (seq === searchSeq) render([]);
+        });
+    }
+
     input.addEventListener("input", () => {
+      const coords = window.FoedusParseCoordinates(input.value.trim());
+      if (coords) {
+        applyCoordinates(coords);
+        return;
+      }
       if (!input.value.trim()) {
         // an emptied field clears the place altogether
         clearSelection();
@@ -553,7 +597,12 @@ function initDashboardFeatures() {
         return;
       }
       debounceTimer = setTimeout(() => {
-        search(q);
+        const link = window.FoedusMapsLinkOf(q);
+        if (link) {
+          importMapsLink(link);
+        } else {
+          search(q);
+        }
       }, 350);
     });
 
