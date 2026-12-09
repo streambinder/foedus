@@ -1190,7 +1190,23 @@ input[role="switch"] {
   border: 1px solid var(--tblr-border-color);
   border-radius: 10px;
   box-shadow: var(--dashboard-shadow);
-  overflow: hidden;
+
+  /* a long list scrolls inside the dropdown instead of growing past
+     the accordion: eight results do not fit under the last card */
+  max-height: 18rem;
+  overflow: hidden auto;
+}
+
+/* the accordion item clips its content for the rounded corners, which
+   also clips an open dropdown at the bottom of the panel: while a
+   dropdown is open the item lets it overflow, so the results stay
+   visible instead of hiding at the end of the accordion */
+.dashboard-accordion .accordion-item:has(.autocomplete-dropdown:not(.hidden)),
+.dashboard-subaccordion
+  .accordion-item:has(.autocomplete-dropdown:not(.hidden)),
+.dashboard-subsection-accordion
+  .accordion-item:has(.autocomplete-dropdown:not(.hidden)) {
+  overflow: visible;
 }
 
 .autocomplete-dropdown.hidden,
