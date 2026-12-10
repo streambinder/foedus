@@ -728,6 +728,16 @@ input[type="file"] {
   flex: 1 1 16rem;
 }
 
+/* the venue date and image share one row under the place search:
+   each takes half the row and the preview stays a fixed square */
+.venue-image-row input[type="datetime-local"],
+.venue-image-row .venue-file-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  margin-bottom: 0;
+}
+
 input[type="file"]::file-selector-button {
   height: 100%;
   margin-right: 0.75rem;

@@ -655,6 +655,15 @@ func TestLayoutHelpers(t *testing.T) {
 	if got := coordValue(0); got != "0" {
 		t.Errorf("coordValue zero = %q", got)
 	}
+	if got := coordsDisplayValue(42.22129, 12.483); got != "42.22129, 12.483" {
+		t.Errorf("coordsDisplayValue = %q", got)
+	}
+	if got := coordsDisplayValue(0, 0); got != "" {
+		t.Errorf("coordsDisplayValue unset = %q", got)
+	}
+	if got := coordsDisplayValue(42.22129, 0); got != "42.22129" {
+		t.Errorf("coordsDisplayValue half set = %q", got)
+	}
 	if got := publicImageURL(0); got != "" {
 		t.Errorf("zero media url = %q", got)
 	}

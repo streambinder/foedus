@@ -45,8 +45,6 @@ var translations = map[string]map[string]string{
 		"dashboard.track_additions":        "Track Additions",
 		"dashboard.no_place_found":         "No place found with that name",
 		"dashboard.searching":              "Searching…",
-		"dashboard.latitude":               "Latitude",
-		"dashboard.longitude":              "Longitude",
 		"dashboard.appearance":             "Appearance",
 		"dashboard.appearance_description": "Colours of the invitation envelope and page, plus the decorative corner graphics.",
 
@@ -424,8 +422,6 @@ var translations = map[string]map[string]string{
 		"dashboard.track_additions":        "Brani aggiunti",
 		"dashboard.no_place_found":         "Nessun luogo trovato con quel nome",
 		"dashboard.searching":              "Ricerca in corso…",
-		"dashboard.latitude":               "Latitudine",
-		"dashboard.longitude":              "Longitudine",
 		"dashboard.appearance":             "Aspetto",
 		"dashboard.appearance_description": "Colori della busta e della pagina dell'invito, più le grafiche decorative angolari.",
 
