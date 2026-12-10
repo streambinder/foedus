@@ -47,6 +47,18 @@ func coordInputValue(coord float64) string {
 	return coordValue(coord)
 }
 
+// coordsDisplayValue renders "lat, lng" for the read-only combined
+// coordinates display: empty unless at least one coordinate is set.
+func coordsDisplayValue(lat, lng float64) string {
+	parts := []string{}
+	for _, coord := range []float64{lat, lng} {
+		if value := coordInputValue(coord); value != "" {
+			parts = append(parts, value)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 // cartoAPIKey returns the publishable CARTO basemaps API key from the
 // CARTO_API_KEY environment variable, or "" when unset (tiles stay keyless).
 func cartoAPIKey() string {

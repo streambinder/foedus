@@ -582,6 +582,21 @@
     const lngHidden = config.lngHiddenId
       ? document.getElementById(config.lngHiddenId)
       : null;
+    const coordsDisplay = config.coordsDisplayId
+      ? document.getElementById(config.coordsDisplayId)
+      : null;
+    // the combined coordinates box is display-only: the hidden fields
+    // above still carry the values the form submits
+    function setCoords(lat, lng) {
+      const latText = lat === undefined || lat === null ? "" : String(lat);
+      const lngText = lng === undefined || lng === null ? "" : String(lng);
+      if (latHidden) latHidden.value = latText;
+      if (lngHidden) lngHidden.value = lngText;
+      if (coordsDisplay) {
+        coordsDisplay.value =
+          latText && lngText ? `${latText}, ${lngText}` : "";
+      }
+    }
     if (!input || !dropdown || !nameHidden || !addressHidden) return;
 
     let debounceTimer = null;
@@ -592,8 +607,7 @@
       nameHidden.value = "";
       addressHidden.value = "";
       if (cityHidden) cityHidden.value = "";
-      if (latHidden) latHidden.value = "";
-      if (lngHidden) lngHidden.value = "";
+      setCoords("", "");
     }
 
     function hide() {
@@ -652,8 +666,7 @@
       if (cityHidden) cityHidden.value = item.city;
       // providers return coordinates as strings; capture them for venues
       // that pin on the parking map (ceremony/reception)
-      if (latHidden) latHidden.value = item.lat || "";
-      if (lngHidden) lngHidden.value = item.lon || "";
+      setCoords(item.lat || "", item.lon || "");
       input.value = item.name + (item.address ? `, ${item.address}` : "");
       hide();
     }
@@ -692,8 +705,7 @@
         nameHidden.value = place.name;
         addressHidden.value = "";
         if (cityHidden) cityHidden.value = "";
-        if (latHidden) latHidden.value = place.lat;
-        if (lngHidden) lngHidden.value = place.lng;
+        setCoords(place.lat, place.lng);
         input.value =
           place.name ||
           (place.lat && place.lng ? `${place.lat}, ${place.lng}` : "");
@@ -705,15 +717,14 @@
     }
 
     // pasted coordinates pin the venue directly, with no provider
-    // round-trip: the latitude and longitude fields below the search
-    // box show the pinned values
+    // round-trip: the combined coordinates box beside the search
+    // box shows the pinned values
     function applyCoordinates(coords) {
       clearTimeout(debounceTimer);
       nameHidden.value = "";
       addressHidden.value = "";
       if (cityHidden) cityHidden.value = "";
-      if (latHidden) latHidden.value = String(coords.lat);
-      if (lngHidden) lngHidden.value = String(coords.lng);
+      setCoords(coords.lat, coords.lng);
       hide();
     }
 
@@ -790,6 +801,7 @@
     cityHiddenId: "ceremony-city-hidden",
     latHiddenId: "ceremony-lat",
     lngHiddenId: "ceremony-lng",
+    coordsDisplayId: "ceremony-coords",
   });
   initAutocomplete({
     inputId: "reception-input",
@@ -799,5 +811,6 @@
     cityHiddenId: "reception-city-hidden",
     latHiddenId: "reception-lat",
     lngHiddenId: "reception-lng",
+    coordsDisplayId: "reception-coords",
   });
 })();
