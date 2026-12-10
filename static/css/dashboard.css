@@ -728,14 +728,21 @@ input[type="file"] {
   flex: 1 1 16rem;
 }
 
-/* the venue date and image share one row under the place search:
-   each takes half the row and the preview stays a fixed square */
-.venue-image-row input[type="datetime-local"],
+/* the venue image shares its half of the row with the preview: the
+   file input shrinks to fit, so both rows split at the same line */
 .venue-image-row .venue-file-input {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
   margin-bottom: 0;
+}
+
+/* the combined coordinates box is display-only: grey it out */
+#ceremony-coords:disabled,
+#reception-coords:disabled {
+  color: var(--tblr-muted);
+  background: var(--tblr-bg-surface-secondary);
+  cursor: not-allowed;
 }
 
 input[type="file"]::file-selector-button {
