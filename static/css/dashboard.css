@@ -325,10 +325,19 @@ form {
 
 label {
   display: block;
+  margin-top: 0.9375rem;
   margin-bottom: 0.4rem;
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--tblr-emphasis-color);
+}
+
+/* labels inside a grid row or a horizontal field keep today's
+   spacing: the top margin is only for labels that open a new
+   field group */
+.grid label,
+.appearance-color-field label {
+  margin-top: 0;
 }
 
 .muted {
