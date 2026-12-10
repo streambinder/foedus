@@ -1105,16 +1105,18 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 				</div>
 				<input type="text" id="ceremony-coords" value={ coordsDisplayValue(settings.CeremonyLat, settings.CeremonyLng) } placeholder="41.006381, 12.483000" disabled readonly/>
 			</div>
-			<div class="venue-image-row">
+			<div class="grid" style="margin-top:0.625rem">
 				<input type="datetime-local" name="ceremony_datetime" value={ settings.CeremonyDatetime }/>
-				<input type="file" id="ceremony-file" accept="image/*" class="venue-file-input"/>
-				<input type="hidden" name="ceremony_image" id="ceremony-image-data"/>
-				<input type="hidden" name="ceremony_media_id" id="ceremony-media-id" value={ mediaIDValue(settings.CeremonyMediaID) }/>
-				if settings.CeremonyMediaID > 0 {
-					<img class="venue-image-preview" id="ceremony-preview" src={ publicImageURL(settings.CeremonyMediaID) } loading="lazy" decoding="async" alt="ceremony"/>
-				} else {
-					<img class="venue-image-preview" id="ceremony-preview" style="display:none" alt="ceremony"/>
-				}
+				<div class="venue-image-row">
+					<input type="file" id="ceremony-file" accept="image/*" class="venue-file-input"/>
+					<input type="hidden" name="ceremony_image" id="ceremony-image-data"/>
+					<input type="hidden" name="ceremony_media_id" id="ceremony-media-id" value={ mediaIDValue(settings.CeremonyMediaID) }/>
+					if settings.CeremonyMediaID > 0 {
+						<img class="venue-image-preview" id="ceremony-preview" src={ publicImageURL(settings.CeremonyMediaID) } loading="lazy" decoding="async" alt="ceremony"/>
+					} else {
+						<img class="venue-image-preview" id="ceremony-preview" style="display:none" alt="ceremony"/>
+					}
+				</div>
 			</div>
 			<label>{ t("label.reception") }</label>
 			<div class="grid">
@@ -1129,16 +1131,18 @@ templ SettingsResults(settings models.Settings, content SettingsContent, csrfTok
 				</div>
 				<input type="text" id="reception-coords" value={ coordsDisplayValue(settings.ReceptionLat, settings.ReceptionLng) } placeholder="41.006381, 12.483000" disabled readonly/>
 			</div>
-			<div class="venue-image-row">
+			<div class="grid" style="margin-top:0.625rem">
 				<input type="datetime-local" name="reception_datetime" value={ settings.ReceptionDatetime }/>
-				<input type="file" id="reception-file" accept="image/*" class="venue-file-input"/>
-				<input type="hidden" name="reception_image" id="reception-image-data"/>
-				<input type="hidden" name="reception_media_id" id="reception-media-id" value={ mediaIDValue(settings.ReceptionMediaID) }/>
-				if settings.ReceptionMediaID > 0 {
-					<img class="venue-image-preview" id="reception-preview" src={ publicImageURL(settings.ReceptionMediaID) } loading="lazy" decoding="async" alt="reception"/>
-				} else {
-					<img class="venue-image-preview" id="reception-preview" style="display:none" alt="reception"/>
-				}
+				<div class="venue-image-row">
+					<input type="file" id="reception-file" accept="image/*" class="venue-file-input"/>
+					<input type="hidden" name="reception_image" id="reception-image-data"/>
+					<input type="hidden" name="reception_media_id" id="reception-media-id" value={ mediaIDValue(settings.ReceptionMediaID) }/>
+					if settings.ReceptionMediaID > 0 {
+						<img class="venue-image-preview" id="reception-preview" src={ publicImageURL(settings.ReceptionMediaID) } loading="lazy" decoding="async" alt="reception"/>
+					} else {
+						<img class="venue-image-preview" id="reception-preview" style="display:none" alt="reception"/>
+					}
+				</div>
 			</div>
 			<label>{ t("label.bank") }</label>
 			<div class="grid">
