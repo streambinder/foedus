@@ -49,3 +49,15 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      docker-compose:
+        update-types:
+          - "minor"
+          - "patch"
