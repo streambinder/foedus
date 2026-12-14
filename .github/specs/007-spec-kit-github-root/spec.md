@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Ratified 2026-12-14.
+**Status**: Complete
 
 **Input**: User description: «foedus: spec in bozza + PR di
 spec per lo spostamento Spec Kit in .github. NON implementare, NON
