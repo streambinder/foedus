@@ -95,7 +95,7 @@ jobs:
       - run: |
           PATH="$PATH:$(go env GOPATH)/bin"
           export PATH
-          go install github.com/a-h/templ/cmd/templ@v0.3.1100
+          go install github.com/a-h/templ/cmd/templ@v0.3.1118
           templ generate
       - run: |
           set -o pipefail
@@ -189,7 +189,7 @@ jobs:
       - name: Pull the image and restart the services
         run: |
           docker run --rm --privileged --pid=host \
-            docker.io/library/alpine:3.22@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8 \
+            docker.io/library/alpine:3.22 \
             nsenter -t 1 -m -u -i -n -p -- sh -euc '
               podman pull ghcr.io/${{ github.repository }}:latest
               systemctl restart foedus-davideagnese.service
@@ -198,7 +198,7 @@ jobs:
       - name: Check both instances answer
         run: |
           docker run --rm --privileged --pid=host \
-            docker.io/library/alpine:3.22@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8 \
+            docker.io/library/alpine:3.22 \
             nsenter -t 1 -m -u -i -n -p -- sh -euc '
               for port in 65532 65531; do
                 ok=0
